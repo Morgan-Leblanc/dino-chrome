@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Card, Box, Container, Stack, Center } from '@mantine/core';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from 'redux/store';
 import { logout } from '../redux/slices/userSlice';

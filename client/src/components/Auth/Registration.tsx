@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TextInput, PasswordInput, Button, Text, Title } from '@mantine/core';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { AuthLayout } from './AuthLayout';
 import { authService } from '../../services/authServices';
 import { getErrorMessage } from '../../services/api';

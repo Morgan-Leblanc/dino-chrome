@@ -1,6 +1,6 @@
 import { Box, Container, Text, Button } from '@mantine/core';
 import React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 
 interface AuthLayoutProps {
   children: React.ReactNode;

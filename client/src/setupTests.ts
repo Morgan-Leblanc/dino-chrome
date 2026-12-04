@@ -1,4 +1,8 @@
 import '@testing-library/jest-dom';
+import { TextDecoder, TextEncoder } from 'util';
+
+// react-router 7 needs TextEncoder, missing from the jsdom shipped with CRA's Jest 27.
+Object.assign(globalThis, { TextEncoder, TextDecoder });
 
 // Mantine relies on matchMedia / ResizeObserver, which jsdom does not provide.
 Object.defineProperty(window, 'matchMedia', {

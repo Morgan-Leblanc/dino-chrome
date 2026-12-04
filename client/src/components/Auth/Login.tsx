@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TextInput, PasswordInput, Button, Text, Title } from '@mantine/core';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { setUser } from '../../redux/slices/userSlice';
 import { useDispatch } from 'react-redux';
 import { AuthLayout } from './AuthLayout';

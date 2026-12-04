@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MantineProvider } from '@mantine/core';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import userReducer from '../redux/slices/userSlice';
 import gameReducer from '../redux/slices/gameSlice';
 
@@ -19,7 +19,7 @@ export const renderWithProviders = (
   const utils = render(
     <Provider store={store}>
       <MantineProvider>
-        <MemoryRouter initialEntries={[route]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <MemoryRouter initialEntries={[route]}>
           <Routes>
             <Route path={route} element={ui} />
             {extraRoutes.map(({ path, element }) => (

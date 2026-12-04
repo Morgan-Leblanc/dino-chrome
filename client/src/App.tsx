@@ -1,5 +1,5 @@
 import React, { ReactElement } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router';
 import {  useSelector } from 'react-redux';
 import Login from './components/Auth/Login';
 import Registration from './components/Auth/Registration';
@@ -25,7 +25,7 @@ const PublicRoute: React.FC<RouteProps> = ({ children }): ReactElement => {
 
 const App: React.FC = () => {
   return (
-    <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Router>
       <div className="App">
         <Routes>
           <Route 
