@@ -15,6 +15,7 @@ if (process.env.NODE_ENV !== 'test') {
 export const config = {
   port: process.env.PORT || 5001,
   frontendUrl: process.env.FRONTEND_URL,
+  frontendUrls: process.env.FRONTEND_URLS,
   supabase: {
     url: process.env.SUPABASE_URL,
     serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY

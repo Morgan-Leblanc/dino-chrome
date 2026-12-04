@@ -31,6 +31,7 @@ Environment variables:
 Environment variables:
 
 - `FRONTEND_URL=https://your-domain.com`
+- `FRONTEND_URLS=https://your-domain.com,https://your-frontend-project.vercel.app`
 - `SUPABASE_URL=https://your-project.supabase.co`
 - `SUPABASE_SERVICE_ROLE_KEY=...`
 - `JWT_SECRET=...`
@@ -39,6 +40,7 @@ Environment variables:
 
 - Attach your main domain to the frontend project, for example `your-domain.com`
 - Attach an API subdomain to the backend project, for example `api.your-domain.com`
+- If you keep using the default Vercel frontend URL, add it to `FRONTEND_URLS` too, otherwise the API will reject the browser with a CORS error.
 
 ## Supabase
 

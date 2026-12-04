@@ -38,6 +38,7 @@ Thumbs.db
 *.sublime-project
 
 # Misc
+/node_modules
 *.log
 *.csv
 *.dat

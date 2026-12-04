@@ -1,9 +1,18 @@
 import { config } from './app.js';
 
+const configuredOrigins = [
+  config.frontendUrl,
+  config.frontendUrls
+]
+  .filter(Boolean)
+  .flatMap((value) => value.split(','))
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [
   'http://localhost:3000',
-  config.frontendUrl
-].filter(Boolean);
+  ...configuredOrigins
+];
 
 export const corsOptions = {
   origin(origin, callback) {
