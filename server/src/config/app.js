@@ -32,7 +32,11 @@ export const config = {
     : process.env.DATABASE_URL,
   auth: {
     secret: process.env.BETTER_AUTH_SECRET || (isTest ? TEST_AUTH_SECRET : undefined),
-    baseURL: process.env.BETTER_AUTH_URL || `http://localhost:${Number(process.env.PORT) || 5001}`
+    // En preview Vercel, BETTER_AUTH_URL (prod) ne correspond pas à l'hôte servi.
+    baseURL:
+      process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : process.env.BETTER_AUTH_URL || `http://localhost:${Number(process.env.PORT) || 5001}`
   },
   allowedOrigins: [
     'http://localhost:3000',
