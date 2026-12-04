@@ -32,9 +32,9 @@ Environment variables:
 
 - `FRONTEND_URL=https://your-domain.com`
 - `FRONTEND_URLS=https://your-domain.com,https://your-frontend-project.vercel.app`
-- `SUPABASE_URL=https://your-project.supabase.co`
-- `SUPABASE_SERVICE_ROLE_KEY=...`
-- `JWT_SECRET=...`
+- `DATABASE_URL` and `DATABASE_URL_UNPOOLED` (injected by the Neon integration from the Vercel Marketplace)
+- `BETTER_AUTH_SECRET=...` (at least 32 characters, e.g. `openssl rand -base64 32`)
+- `BETTER_AUTH_URL=https://api.your-domain.com`
 
 ## Domains
 
@@ -42,12 +42,18 @@ Environment variables:
 - Attach an API subdomain to the backend project, for example `api.your-domain.com`
 - If you keep using the default Vercel frontend URL, add it to `FRONTEND_URLS` too, otherwise the API will reject the browser with a CORS error.
 
-## Supabase
+## Database (Neon)
 
-Before deploying the backend, run the SQL in [server/supabase-schema.sql](/server/supabase-schema.sql) in the Supabase SQL Editor.
+Apply the schema before the first deployment, then after every new migration in [server/drizzle](/server/drizzle):
+
+```bash
+DATABASE_URL_UNPOOLED=postgres://... npm run db:migrate
+```
+
+Alternatively set the backend Build Command to `npm run db:migrate`.
 
 ## Notes
 
 - The backend uses Express in [server/src/server.js](/server/src/server.js), which Vercel supports with zero configuration when the app is exported or uses a port listener.
 - The frontend remains a static CRA deployment.
-- `SUPABASE_SERVICE_ROLE_KEY` must only be configured on the backend Vercel project, never on the frontend project.
+- `DATABASE_URL*` and `BETTER_AUTH_SECRET` must only be configured on the backend Vercel project, never on the frontend project.
