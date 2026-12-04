@@ -10,5 +10,8 @@
     "build:client": "npm run build --workspace client",
     "start:server": "npm run start --workspace server",
     "test:server": "npm run test --workspace server"
+  },
+  "devDependencies": {
+    "drizzle-orm": "^0.45.4"
   }
 }
