@@ -9,9 +9,17 @@
   "scripts": {
     "build:client": "npm run build --workspace client",
     "start:server": "npm run start --workspace server",
-    "test:server": "npm run test --workspace server"
+    "dev:server": "npm run dev --workspace server",
+    "db:migrate": "npm run db:migrate --workspace server",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspace client",
+    "test": "npm run test --workspace server && npm run test:ci --workspace client",
+    "test:server": "npm run test --workspace server",
+    "test:client": "npm run test:ci --workspace client",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "drizzle-orm": "^0.45.4"
   }
 }
