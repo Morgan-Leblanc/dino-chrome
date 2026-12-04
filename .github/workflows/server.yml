@@ -1,37 +1,53 @@
-name: Node.js CI/CD
+name: Server CI
 
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'server/**'
+      - 'package-lock.json'
   pull_request:
     branches: [ main ]
+    paths:
+      - 'server/**'
+      - 'package-lock.json'
 
 jobs:
   test:
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        node-version: [18.x]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dino_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/dino_test
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 24.x
           cache: 'npm'
-          cache-dependency-path: './server/package-lock.json'
 
-      - name: Install dependencies
-        working-directory: ./server
+      - name: Install dependencies (npm workspaces)
         run: npm ci
 
-      - name: Run tests
-        working-directory: ./server
-        run: npm test
-        env:
-          NODE_ENV: test
-          JWT_SECRET_TEST: test_secret
-          PORT: 5001
+      - name: Lint
+        run: npm run lint --workspace server
+
+      - name: Tests (migrations applied by pretest)
+        run: npm test --workspace server

@@ -5,35 +5,37 @@ on:
     branches: [ main ]
     paths:
       - 'client/**'
+      - 'package-lock.json'
   pull_request:
     branches: [ main ]
     paths:
       - 'client/**'
+      - 'package-lock.json'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./client
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: 18.x
+          node-version: 24.x
           cache: 'npm'
-          cache-dependency-path: './client/package-lock.json'
 
-      - name: Install dependencies
+      - name: Install dependencies (npm workspaces)
         run: npm ci
 
-      - name: Check TypeScript compilation
-        run: npx tsc --noEmit
+      - name: Typecheck
+        run: npm run typecheck --workspace client
+
+      - name: Lint
+        run: npm run lint --workspace client
+
+      - name: Tests
+        run: npm run test:ci --workspace client
 
       - name: Build
-        run: npm run build
-        env:
-          CI: false
+        run: npm run build --workspace client
