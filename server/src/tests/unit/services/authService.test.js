@@ -1,37 +1,43 @@
-
-import AuthService from '../../../services/authService';
+import AuthService, { AuthError, sanitizeUser } from '../../../services/authService.js';
 
 describe('AuthService', () => {
-  describe('register', () => {
-    it('should create new user and return token', async () => {
-      const userData = {
-        accountName: 'testuser',
-        username: 'Test User',
-        password: 'password123'
-      };
+  it('register creates a user and returns a token without secrets', async () => {
+    const result = await AuthService.register({
+      accountName: 'testuser',
+      username: 'Test User',
+      password: 'password123'
+    });
 
-      const result = await AuthService.register(userData);
+    expect(result.token).toEqual(expect.any(String));
+    expect(result.user).toMatchObject({ accountName: 'testuser', username: 'Test User' });
+    expect(result.user).not.toHaveProperty('password');
+  });
 
-      expect(result).toHaveProperty('token');
-      expect(result.user).toHaveProperty('accountName', userData.accountName);
-      expect(result.user).not.toHaveProperty('password');
+  it('register rejects a duplicate account name with AuthError 409', async () => {
+    const data = { accountName: 'dup', username: 'A', password: 'password123' };
+    await AuthService.register(data);
+
+    await expect(AuthService.register(data)).rejects.toMatchObject({
+      name: 'AuthError',
+      status: 409
     });
   });
 
-  describe('login', () => {
-    beforeEach(async () => {
-      await AuthService.register({
-        accountName: 'testuser',
-        username: 'Test User',
-        password: 'password123'
-      });
-    });
+  it('login returns a token for valid credentials', async () => {
+    await AuthService.register({ accountName: 'testuser', username: 'Test User', password: 'password123' });
+    const result = await AuthService.login('testuser', 'password123');
 
-    it('should login user with correct credentials', async () => {
-      const result = await AuthService.login('testuser', 'password123');
+    expect(result.token).toEqual(expect.any(String));
+    expect(result.user.accountName).toBe('testuser');
+  });
 
-      expect(result).toHaveProperty('token');
-      expect(result.user).toHaveProperty('accountName', 'testuser');
-    });
+  it('login throws AuthError 401 for bad credentials', async () => {
+    await expect(AuthService.login('ghost', 'password123')).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it('sanitizeUser falls back to username when displayUsername is missing', () => {
+    const createdAt = new Date();
+    expect(sanitizeUser({ id: 'u1', username: 'acc', name: 'Name', createdAt, email: 'x@y.z' }))
+      .toEqual({ id: 'u1', _id: 'u1', accountName: 'acc', username: 'Name', createdAt });
   });
 });

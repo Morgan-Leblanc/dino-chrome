@@ -1,59 +1,46 @@
-import  ScoreService  from '../../../services/scoreService.js';
-import  Score  from '../../../models/ScoreModel.js';
-import  User  from '../../../models/UserModel.js';
+import ScoreService from '../../../services/scoreService.js';
+import AuthService from '../../../services/authService.js';
+
+const createUser = async (accountName, username) => {
+  const { user } = await AuthService.register({ accountName, username, password: 'password123' });
+  return user;
+};
 
 describe('ScoreService', () => {
-  let testUser1, testUser2, testUser3;
+  let user1;
+  let user2;
 
   beforeEach(async () => {
-    testUser1 = await User.create({
-      accountName: 'testuser1',
-      username: 'Test User 1',
-      password: 'password123'
-    });
+    user1 = await createUser('testuser1', 'Test User 1');
+    user2 = await createUser('testuser2', 'Test User 2');
 
-    testUser2 = await User.create({
-      accountName: 'testuser2',
-      username: 'Test User 2',
-      password: 'password123'
-    });
-
-    testUser3 = await User.create({
-      accountName: 'testuser3',
-      username: 'Test User 3',
-      password: 'password123'
-    });
-
-    await Score.create([
-      { userId: testUser1._id, score: 200 },
-      { userId: testUser2._id, score: 150 },
-      { userId: testUser3._id, score: 100 },
-      { userId: testUser1._id, score: 50 }
-    ]);
+    await ScoreService.createScore({ userId: user1.id, score: 200 });
+    await ScoreService.createScore({ userId: user2.id, score: 150 });
+    await ScoreService.createScore({ userId: user2.id, score: 100 });
+    await ScoreService.createScore({ userId: user1.id, score: 50 });
   });
 
-  it('should get top scores', async () => {
-    const topScores = await ScoreService.getTopThreeScores();
-    expect(topScores).toBeDefined();
+  it('getTopThreeScores returns only the given user scores, best first', async () => {
+    const top = await ScoreService.getTopThreeScores(user2.id);
+    expect(top.map((entry) => entry.score)).toEqual([150, 100]);
   });
 
-  describe('getLeaderboard', () => {
-    it('should return top 10 scores in descending order', async () => {
-      const leaderboard = await ScoreService.getLeaderboard();
-      
-      expect(leaderboard).toBeDefined();
-      expect(leaderboard).toHaveLength(4);
-      expect(leaderboard[0].score).toBe(200);
-      expect(leaderboard[1].score).toBe(150);
-      expect(leaderboard[2].score).toBe(100);
-      expect(leaderboard[3].score).toBe(50);
-    });
+  it('getLeaderboard returns all scores in descending order with usernames', async () => {
+    const leaderboard = await ScoreService.getLeaderboard();
 
-    it('should include user information in leaderboard entries', async () => {
-      const leaderboard = await ScoreService.getLeaderboard();
-      
-      expect(leaderboard[0].username).toBeDefined();
-      expect(leaderboard[0].username).toBe('Test User 1');
-    });
+    expect(leaderboard.map((entry) => entry.score)).toEqual([200, 150, 100, 50]);
+    expect(leaderboard[0].username).toBe('Test User 1');
+  });
+
+  it('ties are ordered by creation date (oldest first)', async () => {
+    await ScoreService.createScore({ userId: user2.id, score: 200 });
+    const [first, second] = await ScoreService.getLeaderboard();
+
+    expect(first.username).toBe('Test User 1');
+    expect(second).toMatchObject({ score: 200, username: 'Test User 2' });
+  });
+
+  it('rejects negative scores at the database level', async () => {
+    await expect(ScoreService.createScore({ userId: user1.id, score: -5 })).rejects.toThrow();
   });
 });

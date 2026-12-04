@@ -1,21 +1,23 @@
-import  UserService  from '../../../services/userService.js';
-import  User  from '../../../models/UserModel.js';
+import UserService from '../../../services/userService.js';
+import AuthService from '../../../services/authService.js';
 
 describe('UserService', () => {
-  let testUser;
-
-  beforeEach(async () => {
-    testUser = await User.create({
-      username: 'Test User',
+  it('findById returns the sanitized user', async () => {
+    const { user } = await AuthService.register({
       accountName: 'testuser',
+      username: 'Test User',
       password: 'password123'
     });
+
+    const found = await UserService.findById(user.id);
+    expect(found).toMatchObject({ id: user.id, accountName: 'testuser', username: 'Test User' });
   });
 
-  describe('findById', () => {
-    it('should find user by id', async () => {
-      const user = await UserService.findById(testUser._id);
-      expect(user).toHaveProperty('accountName', 'testuser');
-    });
+  it('findById returns null for an unknown id', async () => {
+    expect(await UserService.findById('missing')).toBeNull();
+  });
+
+  it('findById requires an id', async () => {
+    await expect(UserService.findById()).rejects.toThrow('UserId est requis');
   });
 });

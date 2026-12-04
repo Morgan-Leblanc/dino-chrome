@@ -1,31 +1,10 @@
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
-import dotenv from 'dotenv';
+import { sql } from 'drizzle-orm';
+import { db, pool } from '../db/index.js';
 
-dotenv.config();
-
-let mongoServer;
-
-process.env.JWT_SECRET = process.env.JWT_SECRET_TEST;
-
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  const mongoUri = mongoServer.getUri();
-  
-  await mongoose.disconnect();
-  await mongoose.connect(mongoUri);
-  console.log('Connected to in-memory database');
+beforeEach(async () => {
+  await db.execute(sql`TRUNCATE TABLE "scores", "session", "account", "verification", "user" CASCADE`);
 });
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  await mongoServer.stop();
-  console.log('Disconnected from in-memory database');
-});
-
-beforeEach(async () => {
-  const collections = mongoose.connection.collections;
-  for (const key in collections) {
-    await collections[key].deleteMany();
-  }
+  await pool.end();
 });

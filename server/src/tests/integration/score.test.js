@@ -1,66 +1,105 @@
 import request from 'supertest';
-import mongoose from 'mongoose';
 import app from '../../server.js';
-import User from '../../models/UserModel.js';
-import Score from '../../models/ScoreModel.js';
-import AuthService from '../../services/authService.js';
-const { generateToken } = AuthService;
+import { registerUser } from '../helpers.js';
 
+const saveScore = (token, score) => request(app)
+  .post('/api/scores/savescore')
+  .set('Authorization', `Bearer ${token}`)
+  .send({ score });
 
-describe('Score Routes', () => {
+describe('Score routes', () => {
   let token;
-  let testUser;
+  let user;
 
   beforeEach(async () => {
-    await User.deleteMany({});
-    await Score.deleteMany({});
-
-    testUser = await User.create({
-      accountName: 'testuser',
-      username: 'Test User',
-      password: 'password123'
-    });
-
-    token = generateToken(testUser._id);
+    ({ token, user } = await registerUser());
   });
 
   describe('POST /api/scores/savescore', () => {
-    it('should save a new score', async () => {
-      const scoreData = {
-        score: 100,
-        userId: testUser._id
-      };
-
-      const response = await request(app)
-        .post('/api/scores/savescore')
-        .set('Authorization', `Bearer ${token}`)
-        .send(scoreData);
+    it('saves a score for the authenticated user', async () => {
+      const response = await saveScore(token, 100);
 
       expect(response.status).toBe(201);
-      expect(response.body.data).toHaveProperty('score', 100);
-      expect(response.body.data).toHaveProperty('userId', testUser._id.toString());
+      expect(response.body.data).toMatchObject({ score: 100, userId: user.id });
     });
 
-    it('should return a 400 error if data is missing', async () => {
+    it('ignores a userId sent in the body', async () => {
+      const other = await registerUser({ accountName: 'other' });
       const response = await request(app)
         .post('/api/scores/savescore')
         .set('Authorization', `Bearer ${token}`)
-        .send({});
+        .send({ score: 5, userId: other.user.id });
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(201);
+      expect(response.body.data.userId).toBe(user.id);
     });
 
-    it('should return a 401 error without token', async () => {
-      const scoreData = {
-        score: 100,
-        userId: testUser._id
-      };
+    it.each([[{}], [{ score: 'abc' }], [{ score: -1 }], [{ score: 1.5 }]])(
+      'returns 400 for invalid payload %j',
+      async (body) => {
+        const response = await request(app)
+          .post('/api/scores/savescore')
+          .set('Authorization', `Bearer ${token}`)
+          .send(body);
+
+        expect(response.status).toBe(400);
+      }
+    );
+
+    it('returns 401 without token', async () => {
+      const response = await request(app).post('/api/scores/savescore').send({ score: 100 });
+      expect(response.status).toBe(401);
+    });
+
+    it('returns 401 with an invalid token', async () => {
+      const response = await saveScore('not-a-real-token', 100);
+      expect(response.status).toBe(401);
+    });
+  });
+
+  describe('GET /api/scores/topscore/:userId', () => {
+    it("returns the authenticated user's 3 best scores", async () => {
+      for (const score of [10, 50, 30, 40]) {
+        await saveScore(token, score);
+      }
 
       const response = await request(app)
-        .post('/api/scores/savescore')
-        .send(scoreData);
+        .get(`/api/scores/topscore/${user.id}`)
+        .set('Authorization', `Bearer ${token}`);
 
+      expect(response.status).toBe(200);
+      expect(response.body.map((entry) => entry.score)).toEqual([50, 40, 30]);
+      expect(response.body[0]).toHaveProperty('createdAt');
+    });
+
+    it('requires authentication', async () => {
+      const response = await request(app).get(`/api/scores/topscore/${user.id}`);
       expect(response.status).toBe(401);
+    });
+  });
+
+  describe('GET /api/scores/leaderboard', () => {
+    it('returns the 10 best scores with usernames, best first', async () => {
+      const second = await registerUser({ accountName: 'second', username: 'Second' });
+
+      for (let i = 1; i <= 6; i += 1) {
+        await saveScore(token, i * 10);
+        await saveScore(second.token, i * 10 + 5);
+      }
+
+      const response = await request(app).get('/api/scores/leaderboard');
+
+      expect(response.status).toBe(200);
+      expect(response.body.data).toHaveLength(10);
+      expect(response.body.data[0]).toMatchObject({ score: 65, username: 'Second' });
+      expect(response.body.data[1]).toMatchObject({ score: 60, username: 'Test User' });
+      const values = response.body.data.map((entry) => entry.score);
+      expect(values).toEqual([...values].sort((a, b) => b - a));
+    });
+
+    it('returns an empty list when there are no scores', async () => {
+      const response = await request(app).get('/api/scores/leaderboard');
+      expect(response.body).toEqual({ data: [] });
     });
   });
 });
