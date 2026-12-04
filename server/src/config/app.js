@@ -1,10 +1,15 @@
 import dotenv from 'dotenv';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
-const requiredEnvVars = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'JWT_SECRET'];
+const isTest = process.env.NODE_ENV === 'test';
 
-if (process.env.NODE_ENV !== 'test') {
+const DEFAULT_TEST_DATABASE_URL = 'postgres://morganleblanc@localhost:5432/dino_test';
+const TEST_AUTH_SECRET = 'test-secret-only-used-by-jest-0123456789';
+
+const requiredEnvVars = ['DATABASE_URL', 'BETTER_AUTH_SECRET'];
+
+if (!isTest) {
   const missing = requiredEnvVars.filter((key) => !process.env[key]);
 
   if (missing.length > 0) {
@@ -12,13 +17,25 @@ if (process.env.NODE_ENV !== 'test') {
   }
 }
 
+const splitOrigins = (...values) => values
+  .filter(Boolean)
+  .flatMap((value) => value.split(','))
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 export const config = {
-  port: process.env.PORT || 5001,
-  frontendUrl: process.env.FRONTEND_URL,
-  frontendUrls: process.env.FRONTEND_URLS,
-  supabase: {
-    url: process.env.SUPABASE_URL,
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY
+  port: Number(process.env.PORT) || 5001,
+  env: process.env.NODE_ENV,
+  isTest,
+  databaseUrl: isTest
+    ? process.env.TEST_DATABASE_URL || DEFAULT_TEST_DATABASE_URL
+    : process.env.DATABASE_URL,
+  auth: {
+    secret: process.env.BETTER_AUTH_SECRET || (isTest ? TEST_AUTH_SECRET : undefined),
+    baseURL: process.env.BETTER_AUTH_URL || `http://localhost:${Number(process.env.PORT) || 5001}`
   },
-  env: process.env.NODE_ENV
+  allowedOrigins: [
+    'http://localhost:3000',
+    ...splitOrigins(process.env.FRONTEND_URL, process.env.FRONTEND_URLS)
+  ]
 };

@@ -1,63 +1,92 @@
-import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
-import { supabase } from '../lib/supabase.js';
+import { randomUUID } from 'node:crypto';
+import { APIError } from 'better-auth/api';
+import { auth } from '../lib/auth.js';
 
-const register = async (userData) => {
-  const existingUsers = await supabase.select('users', {
-    select: 'id',
-    account_name: `eq.${userData.accountName}`,
-    limit: '1'
-  });
-
-  if (existingUsers.length > 0) {
-    throw new Error('Ce nom de compte existe deja');
+export class AuthError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.name = 'AuthError';
+    this.status = status;
   }
+}
 
-  const hashedPassword = await bcrypt.hash(userData.password, 10);
-  const [user] = await supabase.insert('users', {
-    account_name: userData.accountName,
-    username: userData.username,
-    password_hash: hashedPassword
-  });
+const DUPLICATE_CODES = new Set(['USERNAME_IS_ALREADY_TAKEN', 'USER_ALREADY_EXISTS', 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL']);
 
-  const token = generateToken(user.id);
-  return { user: sanitizeUser(user), token };
+const REGISTER_MESSAGES = {
+  USERNAME_TOO_SHORT: 'Le nom de compte doit contenir au moins 3 caractères',
+  USERNAME_TOO_LONG: 'Le nom de compte doit contenir au plus 30 caractères',
+  INVALID_USERNAME: 'Le nom de compte ne peut contenir que des lettres, chiffres, "_" et "."',
+  PASSWORD_TOO_SHORT: 'Le mot de passe doit contenir au moins 8 caractères',
+  PASSWORD_TOO_LONG: 'Le mot de passe est trop long'
 };
 
-const login = async (accountName, password) => {
-  const [user] = await supabase.select('users', {
-    select: 'id,account_name,username,password_hash,created_at',
-    account_name: `eq.${accountName}`,
-    limit: '1'
-  });
+const errorCode = (error) => (error instanceof APIError ? error.body?.code : undefined);
 
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-    throw new Error('Identifiants invalides');
-  }
+// Players only pick an account name; Better Auth still needs a unique e-mail per user.
+const placeholderEmail = () => `${randomUUID()}@users.dino-chrome.invalid`;
 
-  const token = generateToken(user.id);
-  return { user: sanitizeUser(user), token };
-};
+export const sanitizeUser = (user) => {
+  const accountName = user.displayUsername || user.username;
 
-const generateToken = (userId) => {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: '24h' });
-};
-
-const sanitizeUser = (user) => {
   return {
     id: user.id,
     _id: user.id,
-    accountName: user.account_name,
-    username: user.username,
-    createdAt: user.created_at
+    accountName,
+    username: user.name,
+    createdAt: user.createdAt
   };
+};
+
+const register = async ({ accountName, username, password }) => {
+  try {
+    const result = await auth.api.signUpEmail({
+      body: {
+        email: placeholderEmail(),
+        name: username,
+        password,
+        username: accountName,
+        displayUsername: accountName
+      }
+    });
+
+    return { user: sanitizeUser(result.user), token: result.token };
+  } catch (error) {
+    const code = errorCode(error);
+
+    if (DUPLICATE_CODES.has(code)) {
+      throw new AuthError('Ce nom de compte existe déjà', 409);
+    }
+    if (code && REGISTER_MESSAGES[code]) {
+      throw new AuthError(REGISTER_MESSAGES[code], 400);
+    }
+    throw error;
+  }
+};
+
+const login = async (accountName, password) => {
+  try {
+    const result = await auth.api.signInUsername({
+      body: { username: accountName, password }
+    });
+
+    return { user: sanitizeUser(result.user), token: result.token };
+  } catch (error) {
+    if (error instanceof APIError) {
+      throw new AuthError('Identifiants invalides', 401);
+    }
+    throw error;
+  }
+};
+
+const logout = async (headers) => {
+  await auth.api.signOut({ headers });
 };
 
 const AuthService = {
   register,
   login,
-  generateToken,
+  logout,
   sanitizeUser
 };
 
-export default AuthService; 
+export default AuthService;

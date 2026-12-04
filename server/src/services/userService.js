@@ -1,27 +1,16 @@
-import { supabase } from '../lib/supabase.js';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { user } from '../db/schema.js';
+import { sanitizeUser } from './authService.js';
 
 const findById = async (userId) => {
   if (!userId) {
     throw new Error('UserId est requis');
   }
 
-  const [user] = await supabase.select('users', {
-    select: 'id,account_name,username,created_at',
-    id: `eq.${userId}`,
-    limit: '1'
-  });
+  const [found] = await db.select().from(user).where(eq(user.id, userId)).limit(1);
 
-  if (!user) {
-    throw new Error('Utilisateur non trouvé');
-  }
-
-  return {
-    id: user.id,
-    _id: user.id,
-    accountName: user.account_name,
-    username: user.username,
-    createdAt: user.created_at
-  };
+  return found ? sanitizeUser(found) : null;
 };
 
 const UserService = {

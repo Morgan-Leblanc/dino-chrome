@@ -1,19 +1,27 @@
-import AuthService from '../services/authService.js';
+import { fromNodeHeaders } from 'better-auth/node';
+import AuthService, { AuthError } from '../services/authService.js';
 
-export const register = async (req, res) => {
+const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
+
+const handleAuthError = (error, res, next) => {
+  if (error instanceof AuthError) {
+    return res.status(error.status).json({ success: false, error: error.message });
+  }
+  return next(error);
+};
+
+export const register = async (req, res, next) => {
+  const { accountName, username, password } = req.body ?? {};
+
+  if (![accountName, username, password].every(isNonEmptyString)) {
+    return res.status(400).json({ success: false, error: 'Tous les champs sont requis' });
+  }
+
   try {
-    const { accountName, username, password } = req.body;
-
-    if (!accountName || !username || !password) {
-      return res.status(400).json({ 
-        error: 'Tous les champs sont requis' 
-      });
-    }
-
-    const result = await AuthService.register({ 
-      accountName, 
-      username, 
-      password 
+    const result = await AuthService.register({
+      accountName: accountName.trim(),
+      username: username.trim(),
+      password
     });
 
     return res.status(201).json({
@@ -21,36 +29,31 @@ export const register = async (req, res) => {
       message: 'Inscription réussie',
       data: result
     });
-
   } catch (error) {
-    return res.status(400).json({ 
-      success: false,
-      error: error.message 
-    });
+    return handleAuthError(error, res, next);
   }
 };
 
-export const login = async (req, res) => {
+export const login = async (req, res, next) => {
+  const { accountName, password } = req.body ?? {};
+
+  if (!isNonEmptyString(accountName) || !isNonEmptyString(password)) {
+    return res.status(400).json({ success: false, error: 'Nom de compte et mot de passe requis' });
+  }
+
   try {
-    const { accountName, password } = req.body;
-
-    if (!accountName || !password) {
-      return res.status(400).json({ 
-        error: 'Nom de compte et mot de passe requis' 
-      });
-    }
-
-    const result = await AuthService.login(accountName, password);
-
-    return res.status(200).json({
-      success: true,
-      data: result
-    });
-
+    const result = await AuthService.login(accountName.trim(), password);
+    return res.status(200).json({ success: true, data: result });
   } catch (error) {
-    return res.status(401).json({ 
-      success: false,
-      error: error.message 
-    });
+    return handleAuthError(error, res, next);
+  }
+};
+
+export const logout = async (req, res, next) => {
+  try {
+    await AuthService.logout(fromNodeHeaders(req.headers));
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    return next(error);
   }
 };

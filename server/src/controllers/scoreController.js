@@ -1,50 +1,40 @@
 import ScoreService from '../services/scoreService.js';
 
-export const saveScore = async (req, res) => {
-  try {
-    const { score } = req.body;
-    const userId = req.user.id;
-    
-    if (score === undefined || score === null || !userId) {
-      return res.status(400).json({ 
-        message: 'Données manquantes',
-        received: { score, userId }
-      });
-    }
+export const saveScore = async (req, res, next) => {
+  const { score } = req.body ?? {};
 
-    const savedScore = await ScoreService.createScore({ score, userId });
-    res.status(201).json({
+  if (!Number.isInteger(score) || score < 0) {
+    return res.status(400).json({
+      message: 'Données manquantes ou invalides : score doit être un entier positif'
+    });
+  }
+
+  try {
+    const savedScore = await ScoreService.createScore({ score, userId: req.user.id });
+    return res.status(201).json({
       message: 'Score enregistré avec succès',
       data: savedScore
     });
   } catch (error) {
-    res.status(500).json({ 
-      message: 'Erreur lors de la sauvegarde du score',
-      error: error.message 
-    });
+    return next(error);
   }
 };
 
-export const getTopThreeScores = async (req, res) => {
+export const getTopThreeScores = async (req, res, next) => {
   try {
-    const userId = req.user.id;
-    const topScores = await ScoreService.getTopThreeScores(userId);
-    res.status(200).json(topScores);
+    // Always the authenticated player's scores, whatever :userId says.
+    const topScores = await ScoreService.getTopThreeScores(req.user.id);
+    return res.status(200).json(topScores);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
-export const getLeaderboard = async (req, res) => {
+export const getLeaderboard = async (req, res, next) => {
   try {
     const leaderboard = await ScoreService.getLeaderboard();
-    res.status(200).json({
-      data: leaderboard
-    });
+    return res.status(200).json({ data: leaderboard });
   } catch (error) {
-    res.status(500).json({ 
-      message: 'Erreur lors de la récupération du leaderboard',
-      error: error.message 
-    });
+    return next(error);
   }
 };

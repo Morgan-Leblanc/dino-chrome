@@ -1,21 +1,15 @@
 import UserService from '../services/userService.js';
 
-export const getProfile = async (req, res) => {
+export const getProfile = async (req, res, next) => {
   try {
-    const userId = req.user.id;
-    const user = await UserService.findById(userId);
-    
+    const user = await UserService.findById(req.user.id);
+
     if (!user) {
-      return res.status(404).json({ message: "Utilisateur non trouvé" });
+      return res.status(404).json({ message: 'Utilisateur non trouvé' });
     }
 
-    res.status(200).json({
-      user,
-    });
+    return res.status(200).json({ user });
   } catch (error) {
-    res.status(500).json({ 
-      message: "Erreur lors de la récupération du profil", 
-      error: error.message 
-    });
+    return next(error);
   }
 };
