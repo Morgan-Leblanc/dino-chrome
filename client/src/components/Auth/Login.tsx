@@ -5,6 +5,7 @@ import { setUser } from '../../redux/slices/userSlice';
 import { useDispatch } from 'react-redux';
 import { AuthLayout } from './AuthLayout';
 import { authService } from '../../services/authServices';
+import { getErrorMessage, setToken } from '../../services/api';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ const Login: React.FC = () => {
     try {
       const { data: { token, user } } = await authService.login(accountName, password);
       
-      localStorage.setItem('token', token);
+      setToken(token);
       
       dispatch(setUser({
         id: user._id,
@@ -29,9 +30,8 @@ const Login: React.FC = () => {
       setMessage('Login successful');
       navigate('/launcher');
 
-    } catch (error: any) {
-      const errorMessage = error.response?.data?.message || "Connection error";
-      setMessage(errorMessage);
+    } catch (error) {
+      setMessage(getErrorMessage(error, 'Connection error'));
     }
   };
 

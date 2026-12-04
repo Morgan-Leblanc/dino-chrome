@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useRef, useState } from 'react';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 
 // Components
 import {
@@ -22,7 +22,8 @@ import {
   startGame,
   endGame,
 } from '../../redux/slices/gameSlice';
-import { selectSelectedCharacter, selectUser } from '../../redux/slices/userSlice';
+import { selectSelectedCharacter } from '../../redux/slices/userSlice';
+import { RootState } from '../../redux/store';
 
 // Custom hooks
 import { 
@@ -47,25 +48,10 @@ const GameBase = () => {
   // Redux selectors
   const dispatch = useDispatch();
   const character = useSelector(selectSelectedCharacter);
-  const user = useSelector(selectUser);
+  const store = useStore<RootState>();
   const score = useSelector(selectScore);
   const finalScore = useSelector(selectFinalScore);
   const scrollsCollected = useSelector(selectScrollsCollected);
-
-  useEffect(() => {
-    const saveScore = async () => {
-      if (!gameState.isRunning && score > 0 && user?.id) {
-        try {
-          await scoreService.saveScore(score, user.id);
-          console.log('Score saved:', score);
-        } catch (error) {
-          console.error('Failed to save score:', error);
-        }
-      }
-    };
-
-    saveScore();
-  }, [gameState.isRunning, score, user?.id]);
 
   // Game controls & hooks
   const { playMusic, stopMusic } = useGameMusic();
@@ -93,8 +79,16 @@ const GameBase = () => {
       cancelAnimationFrame(animationFrameRef.current);
     }
 
+    // Read the score from the store: this handler can be called from a stale closure.
+    const { score: endScore } = store.getState().game;
     dispatch(endGame());
     setGameState(INITIAL_STATE);
+
+    if (endScore > 0) {
+      scoreService.saveScore(endScore).catch((error) => {
+        console.error('Failed to save score:', error);
+      });
+    }
   };
 
   // Game loop setup

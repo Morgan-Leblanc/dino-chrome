@@ -1,4 +1,4 @@
-import { Modal, Text, Stack, Title, Box, Loader } from '@mantine/core';
+import { Modal, Text, Stack, Box, Loader } from '@mantine/core';
 import { useCallback, useEffect, useState } from 'react';
 import { scoreService } from '../../services/scoreService';
 import { Score } from '../../types/score';
@@ -39,7 +39,7 @@ export const LeaderboardModal = ({ isOpen, onClose }: LeaderboardModalProps) => 
     <Modal
       opened={isOpen}
       onClose={onClose}
-      title={<Title order={2}>Global Leaderboard</Title>}
+      title={<Text span fz="h2" fw={700}>Global Leaderboard</Text>}
     >
       <Stack>
         {loading ? (
@@ -63,11 +63,9 @@ export const LeaderboardModal = ({ isOpen, onClose }: LeaderboardModalProps) => 
             >
               <Text>
                 #{index + 1} - {score.score} points
-                {score && (
-                  <Text span ml="md" fw={400}>
-                    by {score.username}
-                  </Text>
-                )}
+                <Text span ml="md" fw={400}>
+                  by {score.username}
+                </Text>
               </Text>
               <Text size="sm" c="dimmed">
                 {new Date(score.createdAt).toLocaleDateString()}

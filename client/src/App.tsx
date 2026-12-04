@@ -25,7 +25,7 @@ const PublicRoute: React.FC<RouteProps> = ({ children }): ReactElement => {
 
 const App: React.FC = () => {
   return (
-    <Router>
+    <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <div className="App">
         <Routes>
           <Route 

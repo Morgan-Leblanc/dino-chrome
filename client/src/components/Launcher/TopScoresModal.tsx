@@ -1,9 +1,8 @@
-import { Modal, Text, Stack, Title, Box, Loader } from '@mantine/core';
+import { Modal, Text, Stack, Box, Loader } from '@mantine/core';
 import { useCallback, useEffect, useState } from 'react';
-import { scoreService } from '../../services/scoreService';
+import { scoreService, TopScore } from '../../services/scoreService';
 import { useSelector } from 'react-redux';
 import { RootState } from 'redux/store';
-import {Score} from '../../types/score'
 
 interface TopScoresModalProps {
   isOpen: boolean;
@@ -11,7 +10,7 @@ interface TopScoresModalProps {
 }
 
 export const TopScoresModal = ({ isOpen, onClose }: TopScoresModalProps) => {
-  const [scores, setScores] = useState<Score[]>([]);
+  const [scores, setScores] = useState<TopScore[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const userId = useSelector((state: RootState) => state.user.id);
@@ -43,7 +42,7 @@ export const TopScoresModal = ({ isOpen, onClose }: TopScoresModalProps) => {
     <Modal
       opened={isOpen}
       onClose={onClose}
-      title={<Title order={2}>My Top Scores</Title>}
+      title={<Text span fz="h2" fw={700}>My Top Scores</Text>}
     >
       <Stack>
         {loading ? (

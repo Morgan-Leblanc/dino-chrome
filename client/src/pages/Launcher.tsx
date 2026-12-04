@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from 'redux/store';
 import { logout } from '../redux/slices/userSlice';
+import { authService } from '../services/authServices';
 import { HeaderButtons } from '../components/Launcher/HeaderButtons';
 import { GameTitle } from '../components/Launcher/GameTitle';
 import { WelcomeSection } from '../components/Launcher/WelcomeSection';
@@ -27,6 +28,7 @@ const Launcher: React.FC = () => {
   };
 
   const handleLogout = () => {
+    void authService.logout();
     dispatch(logout());
     navigate('/login');
   };

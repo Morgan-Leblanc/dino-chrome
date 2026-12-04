@@ -7,7 +7,6 @@ import gameReducer from './slices/gameSlice';
 const persistConfig = {
   key: 'root',
   storage,
-  debug: true, 
 };
 const persistedReducer = persistReducer(persistConfig, userReducer);
 

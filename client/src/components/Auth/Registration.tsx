@@ -3,6 +3,7 @@ import { TextInput, PasswordInput, Button, Text, Title } from '@mantine/core';
 import { useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
 import { authService } from '../../services/authServices';
+import { getErrorMessage } from '../../services/api';
 
 const Registration : React.FC  = () => {
   const navigate = useNavigate();
@@ -14,11 +15,10 @@ const Registration : React.FC  = () => {
   const handleRegistration = async () => {
     try {
       const response = await authService.register(accountName, username, password);
-      setMessage(response.message);
+      setMessage(response.message ?? 'Registration successful');
       navigate('/login');
-    } catch (error: any) {
-      const errorMessage = error.response?.data?.message || "Registration error";
-      setMessage(errorMessage);
+    } catch (error) {
+      setMessage(getErrorMessage(error, 'Registration error'));
     }
   };
 
