@@ -46,3 +46,8 @@ Thumbs.db
 *.pid
 *.gz
 *.swp
+
+# Playwright
+/test-results
+/playwright-report
+/playwright/.cache
