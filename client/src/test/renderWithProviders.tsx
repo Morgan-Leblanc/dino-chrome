@@ -1,24 +1,22 @@
-import React, { ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
 import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import userReducer from '../redux/slices/userSlice';
-import gameReducer from '../redux/slices/gameSlice';
+import { createStore, type PreloadedState } from '../store';
+import { theme } from '../theme';
 
-export const createTestStore = () => configureStore({
-  reducer: { user: userReducer, game: gameReducer }
-});
+interface Options {
+  route?: string;
+  extraRoutes?: { path: string; element: ReactElement }[];
+  preloadedState?: PreloadedState;
+}
 
-export const renderWithProviders = (
-  ui: ReactElement,
-  { route = '/', extraRoutes = [] as { path: string; element: ReactElement }[] } = {}
-) => {
-  const store = createTestStore();
+export const renderWithProviders = (ui: ReactElement, { route = '/', extraRoutes = [], preloadedState }: Options = {}) => {
+  const store = createStore(preloadedState);
   const utils = render(
     <Provider store={store}>
-      <MantineProvider>
+      <MantineProvider theme={theme}>
         <MemoryRouter initialEntries={[route]}>
           <Routes>
             <Route path={route} element={ui} />

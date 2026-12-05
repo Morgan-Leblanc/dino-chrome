@@ -1,4 +1,4 @@
-import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from 'axios';
+import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import api, { getErrorMessage, setUnauthorizedHandler, toApiError, TOKEN_STORAGE_KEY } from './api';
 
 const makeAxiosError = (status: number, data: unknown) => {
@@ -25,6 +25,14 @@ describe('toApiError', () => {
 
   it('falls back to the axios message', () => {
     expect(toApiError(makeAxiosError(500, undefined)).message).toBe('Request failed');
+  });
+
+  it('explains a network failure (no response)', () => {
+    const config = { headers: new AxiosHeaders() } as InternalAxiosRequestConfig;
+    expect(toApiError(new AxiosError('Network Error', 'ERR_NETWORK', config))).toEqual({
+      message: 'Serveur injoignable, vérifie ta connexion',
+      status: 0
+    });
   });
 });
 
@@ -62,7 +70,7 @@ describe('api interceptors', () => {
 
   it('clears the token and notifies on 401 for an authenticated request', async () => {
     localStorage.setItem(TOKEN_STORAGE_KEY, 'expired');
-    const onUnauthorized = jest.fn();
+    const onUnauthorized = vi.fn();
     setUnauthorizedHandler(onUnauthorized);
     api.defaults.adapter = async (config) => {
       throw new AxiosError('Unauthorized', 'ERR', config, null, {
@@ -76,7 +84,7 @@ describe('api interceptors', () => {
   });
 
   it('does not log out on 401 from an anonymous request (bad login)', async () => {
-    const onUnauthorized = jest.fn();
+    const onUnauthorized = vi.fn();
     setUnauthorizedHandler(onUnauthorized);
     api.defaults.adapter = async (config) => {
       throw new AxiosError('Unauthorized', 'ERR', config, null, {

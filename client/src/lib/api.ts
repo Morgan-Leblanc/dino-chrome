@@ -1,23 +1,17 @@
-import axios, { AxiosError } from 'axios';
+import axios, { type AxiosError } from 'axios';
+import { API_URL } from './env';
 
 export const TOKEN_STORAGE_KEY = 'token';
 
 export interface ApiError {
   message: string;
   status: number;
-  details?: unknown;
 }
 
-const rawApiUrl = process.env.REACT_APP_API_URL?.trim();
-const baseURL = rawApiUrl && rawApiUrl !== 'undefined' && rawApiUrl !== 'null'
-  ? rawApiUrl
-  : '';
-
 const api = axios.create({
-  baseURL,
-  headers: {
-    'Content-Type': 'application/json'
-  }
+  baseURL: API_URL,
+  timeout: 15_000,
+  headers: { 'Content-Type': 'application/json' }
 });
 
 let unauthorizedHandler: (() => void) | null = null;
@@ -31,26 +25,29 @@ export const getToken = () => localStorage.getItem(TOKEN_STORAGE_KEY);
 export const setToken = (token: string) => localStorage.setItem(TOKEN_STORAGE_KEY, token);
 export const clearToken = () => localStorage.removeItem(TOKEN_STORAGE_KEY);
 
-const extractMessage = (error: AxiosError): string => {
-  const data = error.response?.data as { error?: unknown; message?: unknown } | string | undefined;
+const NETWORK_ERROR = 'Serveur injoignable, vérifie ta connexion';
 
+const extractMessage = (error: AxiosError): string => {
+  if (!error.response) return NETWORK_ERROR;
+
+  const data: unknown = error.response.data;
   if (typeof data === 'string' && data) return data;
   if (data && typeof data === 'object') {
-    if (typeof data.error === 'string') return data.error;
-    if (typeof data.message === 'string') return data.message;
+    const { error: serverError, message } = data as { error?: unknown; message?: unknown };
+    if (typeof serverError === 'string' && serverError) return serverError;
+    if (typeof message === 'string' && message) return message;
   }
   return error.message;
 };
 
 export const toApiError = (error: AxiosError): ApiError => ({
   message: extractMessage(error),
-  status: error.response?.status ?? 500,
-  details: error.response?.data
+  status: error.response?.status ?? 0
 });
 
 api.interceptors.request.use((config) => {
   const token = getToken();
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;

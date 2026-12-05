@@ -1,77 +1,36 @@
-import React, { ReactElement } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router';
-import {  useSelector } from 'react-redux';
-import Login from './components/Auth/Login';
-import Registration from './components/Auth/Registration';
-import Launcher from './pages/Launcher';
-import AuthSwitcher from './pages/AuthSwitcher';
-import Game from './pages/Game';
-import './App.css';
-import { RootState } from 'redux/store';
+import { lazy, Suspense, type ReactElement } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { LoginPage } from './features/auth/LoginPage';
+import { RegisterPage } from './features/auth/RegisterPage';
+import { selectIsLoggedIn, useAppSelector } from './store/hooks';
 
-interface RouteProps {
-  children: ReactElement;
-}
+// Signed-in screens are split out: the login page loads without the game and the score modals.
+const LauncherPage = lazy(() => import('./features/launcher/LauncherPage').then((m) => ({ default: m.LauncherPage })));
+const GamePage = lazy(() => import('./features/game/GamePage').then((m) => ({ default: m.GamePage })));
 
-const PrivateRoute: React.FC<RouteProps> = ({ children }): ReactElement => {
-  const token = useSelector((state: RootState) => state.user.token);
-  return token ? children : <Navigate to="/login" />;
-};
+const PrivateRoute = ({ children }: { children: ReactElement }) =>
+  useAppSelector(selectIsLoggedIn) ? children : <Navigate to="/login" replace />;
 
-const PublicRoute: React.FC<RouteProps> = ({ children }): ReactElement => {
-  const token = useSelector((state: RootState) => state.user.token);
-  return !token ? children : <Navigate to="/launcher" />;
-};
+const PublicRoute = ({ children }: { children: ReactElement }) =>
+  useAppSelector(selectIsLoggedIn) ? <Navigate to="/launcher" replace /> : children;
 
-const App: React.FC = () => {
-  return (
-    <Router>
-      <div className="App">
-        <Routes>
-          <Route 
-            path="/" 
-            element={
-              <PublicRoute>
-                <AuthSwitcher />
-              </PublicRoute>
-            } 
-          />
-          <Route 
-            path="/login" 
-            element={
-              <PublicRoute>
-                <Login />
-              </PublicRoute>
-            } 
-          />
-          <Route 
-            path="/register" 
-            element={
-              <PublicRoute>
-                <Registration />
-              </PublicRoute>
-            } 
-          />
-          <Route 
-            path="/launcher" 
-            element={
-              <PrivateRoute>
-                <Launcher />
-              </PrivateRoute>
-            } 
-          />
-          <Route 
-            path="/game" 
-            element={
-              <PrivateRoute>
-                <Game />
-              </PrivateRoute>
-            } 
-          />
-        </Routes>
-      </div>
-    </Router>
-  );
-};
+export const AppRoutes = () => (
+  <Routes>
+    <Route path="/" element={<PublicRoute><Navigate to="/register" replace /></PublicRoute>} />
+    <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
+    <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
+    <Route path="/launcher" element={<PrivateRoute><LauncherPage /></PrivateRoute>} />
+    <Route path="/game" element={<PrivateRoute><GamePage /></PrivateRoute>} />
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes>
+);
+
+const App = () => (
+  <BrowserRouter>
+    <Suspense fallback={<div className="forest" aria-busy="true" />}>
+      <AppRoutes />
+    </Suspense>
+  </BrowserRouter>
+);
 
 export default App;
