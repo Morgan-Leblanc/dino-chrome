@@ -92,7 +92,7 @@ const GameBase = () => {
   };
 
   // Game loop setup
-  const { handleCollision } = useCollisionHandler({resetGame: gameOverHandler});
+  const { handleCollision } = useCollisionHandler({ isRunning: gameState.isRunning, resetGame: gameOverHandler });
 
   const { animationFrameRef } = useGameLoop({
     gameState,
