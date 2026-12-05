@@ -39,3 +39,6 @@ jobs:
 
       - name: Build
         run: npm run build --workspace client
+
+      - name: Audit (high and critical)
+        run: npm audit --audit-level=high
