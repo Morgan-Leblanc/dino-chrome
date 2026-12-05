@@ -6,6 +6,8 @@ export interface UserState {
   accountName: string;
   username: string;
   token: string;
+  /** Created by Google/Discord and no pseudo chosen yet (absent in sessions saved before). */
+  needsProfile?: boolean;
   selectedCharacter: CharacterId | null;
 }
 
@@ -14,6 +16,7 @@ const initialState: UserState = {
   accountName: '',
   username: '',
   token: '',
+  needsProfile: false,
   selectedCharacter: null
 };
 
@@ -22,13 +25,18 @@ export interface SessionPayload {
   accountName: string;
   username: string;
   token: string;
+  needsProfile?: boolean;
 }
 
 const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
-    sessionStarted: (state, action: PayloadAction<SessionPayload>) => ({ ...state, ...action.payload }),
+    sessionStarted: (state, action: PayloadAction<SessionPayload>) => ({ ...state, needsProfile: false, ...action.payload }),
+    pseudoChosen: (state, action: PayloadAction<string>) => {
+      state.username = action.payload;
+      state.needsProfile = false;
+    },
     characterSelected: (state, action: PayloadAction<CharacterId>) => {
       state.selectedCharacter = action.payload;
     },
@@ -37,5 +45,5 @@ const userSlice = createSlice({
   }
 });
 
-export const { sessionStarted, characterSelected, loggedOut } = userSlice.actions;
+export const { sessionStarted, pseudoChosen, characterSelected, loggedOut } = userSlice.actions;
 export default userSlice.reducer;

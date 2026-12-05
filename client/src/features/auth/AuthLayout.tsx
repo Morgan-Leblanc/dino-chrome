@@ -5,9 +5,9 @@ import classes from './AuthLayout.module.css';
 interface AuthLayoutProps {
   title: string;
   children: ReactNode;
-  switchPrompt: string;
-  switchLabel: string;
-  switchTo: string;
+  switchPrompt?: string;
+  switchLabel?: string;
+  switchTo?: string;
 }
 
 export const AuthLayout = ({ title, children, switchPrompt, switchLabel, switchTo }: AuthLayoutProps) => (
@@ -19,9 +19,11 @@ export const AuthLayout = ({ title, children, switchPrompt, switchLabel, switchT
           {title}
         </h1>
         {children}
-        <p className={classes.switch}>
-          {switchPrompt} <Link to={switchTo}>{switchLabel}</Link>
-        </p>
+        {switchTo && (
+          <p className={classes.switch}>
+            {switchPrompt} <Link to={switchTo}>{switchLabel}</Link>
+          </p>
+        )}
       </section>
     </main>
   </div>

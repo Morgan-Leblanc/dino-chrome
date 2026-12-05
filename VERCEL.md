@@ -30,6 +30,20 @@ Variables d'environnement :
 - `BETTER_AUTH_SECRET=...` (32 caractères minimum, `openssl rand -base64 32`)
 - `BETTER_AUTH_URL=https://api.your-domain.com`
 
+Connexion Google / Discord (facultatif, chaque fournisseur s'active seul quand ses deux variables sont présentes) :
+
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`
+
+URL de redirection autorisées à déclarer :
+
+| Fournisseur | Production | Local |
+| --- | --- | --- |
+| Google (Cloud Console > Identifiants > Client OAuth « Application Web ») | `https://dino-chrome-server.vercel.app/api/auth/callback/google` | `http://localhost:5001/api/auth/callback/google` |
+| Discord (Developer Portal > OAuth2 > Redirects) | `https://dino-chrome-server.vercel.app/api/auth/callback/discord` | `http://localhost:5001/api/auth/callback/discord` |
+
+Google n'a pas besoin d'« origine JavaScript autorisée » (tout passe par des redirections serveur). Les previews Vercel ont une URL changeante : la connexion sociale n'y fonctionne pas sauf à déclarer leur URL. Appliquer la migration `0002_social_sign_in` avant de déployer.
+
 En production, `http://localhost:3000` n'est plus autorisé par CORS : seules les origines de `FRONTEND_URL(S)` le sont.
 
 ## Domaines

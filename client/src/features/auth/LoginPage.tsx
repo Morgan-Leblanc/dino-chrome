@@ -4,6 +4,7 @@ import { getErrorMessage } from '../../lib/api';
 import { AuthLayout } from './AuthLayout';
 import classes from './AuthLayout.module.css';
 import { authService } from './authService';
+import { SocialButtons } from './SocialButtons';
 import { useStartSession } from './useStartSession';
 
 export const LoginPage = () => {
@@ -34,6 +35,7 @@ export const LoginPage = () => {
       switchLabel="Créer un compte"
       switchTo="/register"
     >
+      <SocialButtons />
       <form onSubmit={handleSubmit} className={classes.form}>
         <TextInput
           label="Nom de compte"
