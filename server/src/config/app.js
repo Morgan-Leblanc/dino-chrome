@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config({ quiet: true });
 
 const isTest = process.env.NODE_ENV === 'test';
+const isProduction = process.env.NODE_ENV === 'production';
 
 const DEFAULT_TEST_DATABASE_URL = 'postgres://morganleblanc@localhost:5432/dino_test';
 const TEST_AUTH_SECRET = 'test-secret-only-used-by-jest-0123456789';
@@ -38,8 +39,9 @@ export const config = {
         ? `https://${process.env.VERCEL_URL}`
         : process.env.BETTER_AUTH_URL || `http://localhost:${Number(process.env.PORT) || 5001}`
   },
+  // The local Vite dev server is only trusted outside production.
   allowedOrigins: [
-    'http://localhost:3000',
+    ...(isProduction ? [] : ['http://localhost:3000']),
     ...splitOrigins(process.env.FRONTEND_URL, process.env.FRONTEND_URLS)
   ]
 };

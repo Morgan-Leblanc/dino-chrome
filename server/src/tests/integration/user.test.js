@@ -30,6 +30,6 @@ describe('Unknown routes', () => {
   it('returns a JSON 404', async () => {
     const response = await request(app).get('/api/does-not-exist');
     expect(response.status).toBe(404);
-    expect(response.body.error).toBe('Not Found');
+    expect(response.body).toEqual({ success: false, error: 'Route introuvable' });
   });
 });

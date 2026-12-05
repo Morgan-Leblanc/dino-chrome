@@ -16,7 +16,7 @@ describe('Auth routes', () => {
         accountName: 'testuser',
         username: 'Test User'
       });
-      expect(response.body.data.user._id).toBe(response.body.data.user.id);
+      expect(response.body.data.user.id).toEqual(expect.any(String));
       expect(response.body.data.user).not.toHaveProperty('password');
       expect(response.body.data.user).not.toHaveProperty('email');
     });
@@ -133,5 +133,38 @@ describe('Auth routes', () => {
         .set('Authorization', `Bearer ${token}`);
       expect(me.status).toBe(401);
     });
+  });
+});
+
+describe('Auth input validation', () => {
+  const register = (body) => request(app).post('/api/auth/register').send(body);
+
+  it.each([
+    [{ accountName: 'ab', username: 'A', password: 'password123' }, /entre 3 et 30/],
+    [{ accountName: 'a'.repeat(31), username: 'A', password: 'password123' }, /entre 3 et 30/],
+    [{ accountName: 'valid_name', username: 'x'.repeat(31), password: 'password123' }, /pseudo/],
+    [{ accountName: 'valid_name', username: 'A', password: 'p'.repeat(129) }, /trop long/],
+    [{ accountName: ['array'], username: 'A', password: 'password123' }, /requis/]
+  ])('rejects %j', async (body, message) => {
+    const response = await register(body);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ success: false, error: expect.stringMatching(message) });
+  });
+
+  it('answers a too long login like a wrong password', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ accountName: 'x'.repeat(200), password: 'password123' });
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ success: false, error: 'Identifiants invalides' });
+  });
+
+  it('rejects a malformed JSON body', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{nope');
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
   });
 });

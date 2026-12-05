@@ -1,26 +1,22 @@
 import { fromNodeHeaders } from 'better-auth/node';
 import { auth } from '../../lib/auth.js';
+import { sendError } from '../../lib/httpError.js';
 
 const requireAuth = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.toLowerCase().startsWith('bearer ')) {
-    return res.status(401).json({ message: 'Accès non autorisé. Token manquant' });
+    return sendError(res, 401, 'Connexion requise');
   }
 
-  try {
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-
-    if (!session) {
-      return res.status(401).json({ message: 'Token invalide ou expiré' });
-    }
-
-    req.user = { id: session.user.id };
-    req.session = session.session;
-    return next();
-  } catch (error) {
-    return next(error);
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+  if (!session) {
+    return sendError(res, 401, 'Session invalide ou expirée');
   }
+
+  req.user = { id: session.user.id };
+  req.session = session.session;
+  return next();
 };
 
 export default requireAuth;

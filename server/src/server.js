@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { toNodeHandler } from 'better-auth/node';
-import { helmet, rateLimit } from './middlewares/security/index.js';
+import { authLimiter, globalLimiter, helmet } from './middlewares/security/index.js';
 import { corsOptions } from './config/cors.js';
 import { config } from './config/app.js';
 import { notFoundHandler, errorHandler } from './middlewares/errorHandler.js';
@@ -11,19 +11,21 @@ import routes from './routes/index.js';
 
 const app = express();
 
-// Vercel (and most hosts) sit behind a proxy: needed for correct client IPs in rate limiting.
+// Vercel (and most hosts) sit behind one proxy: needed for correct client IPs in rate limiting.
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
 app.use(cors(corsOptions));
 app.use(helmet);
-app.use(rateLimit);
+app.use(globalLimiter);
 
-// Legacy auth API used by the client (register/login/logout), then the Better Auth handler
+// Custom auth API used by the client (register/login/logout), then the Better Auth handler
 // (get-session, sign-in/username, sign-out, ...). Neither may sit behind express.json().
+app.use('/api/auth', authLimiter);
 app.use('/api/auth', authRoutes);
-app.all('/api/auth/*', toNodeHandler(auth));
+app.all('/api/auth/*splat', toNodeHandler(auth));
 
-app.use(express.json());
+app.use(express.json({ limit: '10kb' }));
 app.use('/api', routes);
 
 app.use(notFoundHandler);

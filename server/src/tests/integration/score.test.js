@@ -60,7 +60,7 @@ describe('Score routes', () => {
       expect(await db.select().from(scores)).toHaveLength(3);
     });
 
-    it.each([[{}], [{ score: 'abc' }], [{ score: -1 }], [{ score: 1.5 }]])(
+    it.each([[{}], [{ score: 'abc' }], [{ score: -1 }], [{ score: 1.5 }], [{ score: 10_000_001 }], [{ score: '12' }]])(
       'returns 400 for invalid payload %j',
       async (body) => {
         const response = await request(app)
@@ -69,8 +69,20 @@ describe('Score routes', () => {
           .send(body);
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({ success: false, error: expect.stringMatching(/Score invalide/) });
       }
     );
+
+    it('returns 400 for a malformed JSON body', async () => {
+      const response = await request(app)
+        .post('/api/scores/savescore')
+        .set('Authorization', `Bearer ${token}`)
+        .set('Content-Type', 'application/json')
+        .send('{"score": 1');
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ success: false, error: 'Corps de requête JSON invalide' });
+    });
 
     it('returns 401 without token', async () => {
       const response = await request(app).post('/api/scores/savescore').send({ score: 100 });
@@ -83,7 +95,27 @@ describe('Score routes', () => {
     });
   });
 
-  describe('GET /api/scores/topscore/:userId', () => {
+  describe('GET /api/scores/me', () => {
+    it("returns the authenticated user's 3 best scores", async () => {
+      for (const score of [10, 50, 30, 40]) {
+        await saveScore(token, score);
+      }
+
+      const response = await request(app).get('/api/scores/me').set('Authorization', `Bearer ${token}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.map((entry) => entry.score)).toEqual([50, 40, 30]);
+      expect(response.body.data[0]).toHaveProperty('createdAt');
+    });
+
+    it('requires authentication', async () => {
+      const response = await request(app).get('/api/scores/me');
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({ success: false, error: 'Connexion requise' });
+    });
+  });
+
+  describe('GET /api/scores/topscore/:userId (legacy)', () => {
     it("returns the authenticated user's 3 best scores", async () => {
       for (const score of [10, 50, 30, 40]) {
         await saveScore(token, score);
@@ -125,7 +157,7 @@ describe('Score routes', () => {
 
     it('returns an empty list when there are no scores', async () => {
       const response = await request(app).get('/api/scores/leaderboard');
-      expect(response.body).toEqual({ data: [] });
+      expect(response.body).toEqual({ success: true, data: [] });
     });
   });
 });

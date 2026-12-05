@@ -1,14 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { APIError } from 'better-auth/api';
 import { auth } from '../lib/auth.js';
-
-export class AuthError extends Error {
-  constructor(message, status = 400) {
-    super(message);
-    this.name = 'AuthError';
-    this.status = status;
-  }
-}
+import { HttpError } from '../lib/httpError.js';
 
 const DUPLICATE_CODES = new Set(['USERNAME_IS_ALREADY_TAKEN', 'USER_ALREADY_EXISTS', 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL']);
 
@@ -30,7 +23,6 @@ export const sanitizeUser = (user) => {
 
   return {
     id: user.id,
-    _id: user.id,
     accountName,
     username: user.name,
     createdAt: user.createdAt
@@ -54,10 +46,10 @@ const register = async ({ accountName, username, password }) => {
     const code = errorCode(error);
 
     if (DUPLICATE_CODES.has(code)) {
-      throw new AuthError('Ce nom de compte existe déjà', 409);
+      throw new HttpError(409, 'Ce nom de compte existe déjà');
     }
     if (code && REGISTER_MESSAGES[code]) {
-      throw new AuthError(REGISTER_MESSAGES[code], 400);
+      throw new HttpError(400, REGISTER_MESSAGES[code]);
     }
     throw error;
   }
@@ -72,7 +64,7 @@ const login = async (accountName, password) => {
     return { user: sanitizeUser(result.user), token: result.token };
   } catch (error) {
     if (error instanceof APIError) {
-      throw new AuthError('Identifiants invalides', 401);
+      throw new HttpError(401, 'Identifiants invalides');
     }
     throw error;
   }

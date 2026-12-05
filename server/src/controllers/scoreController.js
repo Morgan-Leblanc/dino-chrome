@@ -1,40 +1,28 @@
 import ScoreService from '../services/scoreService.js';
+import { parseScore } from '../lib/validation.js';
 
-export const saveScore = async (req, res, next) => {
-  const { score } = req.body ?? {};
-
-  if (!Number.isInteger(score) || score < 0) {
-    return res.status(400).json({
-      message: 'Données manquantes ou invalides : score doit être un entier positif'
-    });
-  }
-
-  try {
-    const { record, created } = await ScoreService.createScore({ score, userId: req.user.id });
-    return res.status(created ? 201 : 200).json({
-      message: created ? 'Score enregistré avec succès' : 'Score déjà enregistré',
-      data: record
-    });
-  } catch (error) {
-    return next(error);
-  }
+export const saveScore = async (req, res) => {
+  const score = parseScore(req.body);
+  const { record, created } = await ScoreService.createScore({ score, userId: req.user.id });
+  res.status(created ? 201 : 200).json({
+    success: true,
+    message: created ? 'Score enregistré' : 'Score déjà enregistré',
+    data: record
+  });
 };
 
-export const getTopThreeScores = async (req, res, next) => {
-  try {
-    // Always the authenticated player's scores, whatever :userId says.
-    const topScores = await ScoreService.getTopThreeScores(req.user.id);
-    return res.status(200).json(topScores);
-  } catch (error) {
-    return next(error);
-  }
+/** Best scores of the authenticated player (never someone else's). */
+export const getMyTopScores = async (req, res) => {
+  const topScores = await ScoreService.getTopThreeScores(req.user.id);
+  res.status(200).json({ success: true, data: topScores });
 };
 
-export const getLeaderboard = async (req, res, next) => {
-  try {
-    const leaderboard = await ScoreService.getLeaderboard();
-    return res.status(200).json({ data: leaderboard });
-  } catch (error) {
-    return next(error);
-  }
+/** Legacy shape kept for clients older than v2: a bare array. */
+export const getTopThreeScoresLegacy = async (req, res) => {
+  res.status(200).json(await ScoreService.getTopThreeScores(req.user.id));
+};
+
+export const getLeaderboard = async (req, res) => {
+  const leaderboard = await ScoreService.getLeaderboard();
+  res.status(200).json({ success: true, data: leaderboard });
 };

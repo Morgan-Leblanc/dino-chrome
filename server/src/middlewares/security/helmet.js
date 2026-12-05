@@ -1,33 +1,7 @@
 import helmet from 'helmet';
 
+// JSON API only: Helmet defaults (strict CSP, nosniff, frameguard, HSTS...) are what we want.
+// The browser reads responses through CORS, so cross-origin resource policy must allow it.
 export default helmet({
-  xssFilter: true,
-
-  frameguard: {
-    action: 'deny'
-  },
-  
-  contentTypeNosniff: true,
-  
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],  
-      scriptSrc: ["'self'", "'unsafe-inline'"],  
-      styleSrc: ["'self'", "'unsafe-inline'"],  
-      imgSrc: ["'self'", "data:", "https:"],     
-      connectSrc: ["'self'", "http://localhost:5001"], 
-    }
-  },
-  
-  hsts: {
-    maxAge: 31536000,        
-    includeSubDomains: true,
-    preload: true
-  },
-  
-  noSniff: true,
-  
-  dnsPrefetchControl: {
-    allow: false
-  }
-}); 
+  crossOriginResourcePolicy: { policy: 'cross-origin' }
+});

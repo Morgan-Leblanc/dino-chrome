@@ -1,4 +1,5 @@
-import AuthService, { AuthError, sanitizeUser } from '../../../services/authService.js';
+import AuthService, { sanitizeUser } from '../../../services/authService.js';
+import { HttpError } from '../../../lib/httpError.js';
 
 describe('AuthService', () => {
   it('register creates a user and returns a token without secrets', async () => {
@@ -18,7 +19,7 @@ describe('AuthService', () => {
     await AuthService.register(data);
 
     await expect(AuthService.register(data)).rejects.toMatchObject({
-      name: 'AuthError',
+      name: 'HttpError',
       status: 409
     });
   });
@@ -32,12 +33,12 @@ describe('AuthService', () => {
   });
 
   it('login throws AuthError 401 for bad credentials', async () => {
-    await expect(AuthService.login('ghost', 'password123')).rejects.toBeInstanceOf(AuthError);
+    await expect(AuthService.login('ghost', 'password123')).rejects.toBeInstanceOf(HttpError);
   });
 
   it('sanitizeUser falls back to username when displayUsername is missing', () => {
     const createdAt = new Date();
     expect(sanitizeUser({ id: 'u1', username: 'acc', name: 'Name', createdAt, email: 'x@y.z' }))
-      .toEqual({ id: 'u1', _id: 'u1', accountName: 'acc', username: 'Name', createdAt });
+      .toEqual({ id: 'u1', accountName: 'acc', username: 'Name', createdAt });
   });
 });

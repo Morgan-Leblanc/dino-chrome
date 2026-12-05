@@ -10,9 +10,10 @@ export const corsOptions = {
     callback(null, false);
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
-  exposedHeaders: ['Content-Range', 'X-Content-Range', 'set-auth-token'],
+  // Sent by the Better Auth bearer plugin on sign-in.
+  exposedHeaders: ['set-auth-token'],
   preflightContinue: false,
   optionsSuccessStatus: 204
 };

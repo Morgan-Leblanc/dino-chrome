@@ -1,11 +1,19 @@
 import { Router } from 'express';
-import { saveScore, getTopThreeScores, getLeaderboard } from '../controllers/scoreController.js';
+import {
+  getLeaderboard,
+  getMyTopScores,
+  getTopThreeScoresLegacy,
+  saveScore
+} from '../controllers/scoreController.js';
 import requireAuth from '../middlewares/auth/requireAuth.js';
+import { scoreLimiter } from '../middlewares/security/index.js';
 
 const router = Router();
 
-router.post('/savescore', requireAuth, saveScore);
-router.get('/topscore/:userId', requireAuth, getTopThreeScores);
+router.post('/savescore', scoreLimiter, requireAuth, saveScore);
+router.get('/me', requireAuth, getMyTopScores);
+// Before v2 the client sent its user id; it was always ignored in favour of the session.
+router.get('/topscore/:userId', requireAuth, getTopThreeScoresLegacy);
 router.get('/leaderboard', getLeaderboard);
 
 export default router;

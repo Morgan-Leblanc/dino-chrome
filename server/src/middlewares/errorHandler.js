@@ -1,25 +1,19 @@
-export const notFoundHandler = (req, res) => {
-  res.status(404).json({
-    error: 'Not Found',
-    message: `Route ${req.originalUrl} not found`
-  });
-};
+import { sendError } from '../lib/httpError.js';
 
+export const notFoundHandler = (req, res) => sendError(res, 404, 'Route introuvable');
+
+// Express needs the 4-argument signature to treat this as an error handler.
 export const errorHandler = (err, req, res, next) => {
-  const status = err.status || err.statusCode || 500;
-  const isServerError = status >= 500;
+  // Body parser errors (invalid JSON, payload too large) carry a 4xx status and a `type`.
+  if (err.type === 'entity.parse.failed') return sendError(res, 400, 'Corps de requête JSON invalide');
+  if (err.type === 'entity.too.large') return sendError(res, 413, 'Requête trop volumineuse');
 
-  if (isServerError) {
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+
+  if (status >= 500) {
     console.error(err);
+    return sendError(res, status, 'Erreur serveur');
   }
 
-  const message = isServerError && process.env.NODE_ENV === 'production'
-    ? 'Erreur serveur'
-    : err.message || 'Erreur serveur';
-
-  res.status(status).json({
-    error: message,
-    message,
-    stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
-  });
+  return sendError(res, status, err.expose ? err.message : 'Requête invalide');
 };
