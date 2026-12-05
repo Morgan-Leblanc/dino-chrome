@@ -62,10 +62,23 @@ export const verification = pgTable('verification', {
 
 // --- Application tables ---
 
+/**
+ * A game started on the server: a score can only be saved for a run of the same player,
+ * once, before it expires, and within what the elapsed time allows (see lib/scoreCeiling.js).
+ */
+export const gameRuns = pgTable('game_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  consumed: boolean('consumed').notNull().default(false)
+}, (table) => [index('game_runs_user_id_started_at_idx').on(table.userId, table.startedAt)]);
+
 export const scores = pgTable('scores', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   score: integer('score').notNull(),
+  // The run this score ends (null for scores saved before runs existed). One score per run.
+  runId: uuid('run_id').unique().references(() => gameRuns.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 }, (table) => [
   check('scores_score_non_negative', sql`${table.score} >= 0`),

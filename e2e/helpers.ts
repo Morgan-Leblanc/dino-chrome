@@ -6,6 +6,13 @@ import pg from 'pg';
 // Same database as the API started by playwright.config.ts (server/.env).
 const { DATABASE_URL } = dotenv.config({ path: path.join(__dirname, '../server/.env'), quiet: true }).parsed ?? {};
 
+/** API started by playwright.config.ts. */
+export const API_URL = 'http://localhost:5101';
+
+/** Matches a number as the app formats it (fr-FR groups thousands with a narrow space). */
+export const frenchNumber = (value: number) =>
+  new RegExp(String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '\\s?'));
+
 export const uniqueAccount = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 

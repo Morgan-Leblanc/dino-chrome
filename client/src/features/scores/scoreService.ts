@@ -23,8 +23,14 @@ export interface Leaderboard {
 }
 
 export const scoreService = {
-  saveScore: async (score: number): Promise<void> => {
-    await api.post('/api/scores/savescore', { score });
+  /** Starts a game on the server; its id must come back with the score. */
+  startRun: async (): Promise<string> => {
+    const { data } = await api.post<{ data: { runId: string } }>('/api/scores/runs');
+    return data.data.runId;
+  },
+
+  saveScore: async (runId: string, score: number): Promise<void> => {
+    await api.post('/api/scores/savescore', { runId, score });
   },
 
   getMyTopScores: async (): Promise<ScoreEntry[]> => {

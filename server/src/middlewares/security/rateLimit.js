@@ -39,3 +39,10 @@ export const scoreLimiter = createRateLimiter({
   limit: 20,
   message: 'Trop de scores envoyés, réessaie dans une minute'
 });
+
+/** Game starts, per IP: separate from the saves so starting a game never eats a save. */
+export const runLimiter = createRateLimiter({
+  windowMs: MINUTE,
+  limit: 30,
+  message: 'Trop de parties lancées, réessaie dans une minute'
+});

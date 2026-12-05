@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 // Smoke test of the real stack: Express API (local Postgres from server/.env) + Vite dev server.
 // Dedicated ports so it never reuses another app listening on 3000/5001.
 const CLIENT_PORT = 3100;
-const API_PORT = 5101;
+const API_PORT = 5101; // also API_URL in e2e/helpers.ts
 
 export default defineConfig({
   testDir: './e2e',

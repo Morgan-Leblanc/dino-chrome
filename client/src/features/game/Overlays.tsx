@@ -3,7 +3,9 @@ import { Button } from '@mantine/core';
 import { Link } from 'react-router';
 import type { Quote } from './quotes';
 
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type SaveState =
+  | { status: 'idle' | 'saving' | 'saved' }
+  | { status: 'error'; message: string; canRetry: boolean };
 
 const Overlay = ({ titleId, title, children }: { titleId: string; title: string; children: ReactNode }) => {
   const ref = useRef<HTMLElement>(null);
@@ -64,28 +66,33 @@ interface GameOverProps {
   score: number;
   scrolls: number;
   quote: Quote;
-  saveStatus: SaveStatus;
+  saveState: SaveState;
   onRetrySave: () => void;
   onRestart: () => void;
 }
 
-const SaveLine = ({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) => {
-  if (status === 'saving') return <>Enregistrement du score…</>;
-  if (status === 'saved') return <>Score enregistré</>;
-  if (status === 'error') {
+const SaveLine = ({ state, onRetry }: { state: SaveState; onRetry: () => void }) => {
+  if (state.status === 'saving') return <>Enregistrement du score…</>;
+  if (state.status === 'saved') return <>Score enregistré</>;
+  if (state.status === 'error') {
     return (
       <>
-        Le score n’a pas pu être enregistré.{' '}
-        <button type="button" className="link-button" onClick={onRetry}>
-          Réessayer
-        </button>
+        {state.message}
+        {state.canRetry && (
+          <>
+            {' '}
+            <button type="button" className="link-button" onClick={onRetry}>
+              Réessayer
+            </button>
+          </>
+        )}
       </>
     );
   }
   return null;
 };
 
-export const GameOverOverlay = ({ score, scrolls, quote, saveStatus, onRetrySave, onRestart }: GameOverProps) => (
+export const GameOverOverlay = ({ score, scrolls, quote, saveState, onRetrySave, onRestart }: GameOverProps) => (
   <Overlay titleId="over-title" title="Partie terminée">
     <p className="overlay-score">
       <span className="overlay-score-value">{score}</span>
@@ -93,8 +100,8 @@ export const GameOverOverlay = ({ score, scrolls, quote, saveStatus, onRetrySave
         points, {scrolls} parchemin{scrolls > 1 ? 's' : ''}
       </span>
     </p>
-    <p className="overlay-save" role="status" data-status={saveStatus}>
-      <SaveLine status={saveStatus} onRetry={onRetrySave} />
+    <p className="overlay-save" role="status" data-status={saveState.status}>
+      <SaveLine state={saveState} onRetry={onRetrySave} />
     </p>
     <figure className="overlay-quote">
       <blockquote>{quote.text}</blockquote>

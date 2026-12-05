@@ -6,10 +6,11 @@ import { renderWithProviders } from '../../test/renderWithProviders';
 import type { PreloadedState } from '../../store';
 
 vi.mock('../scores/scoreService', () => ({
-  scoreService: { saveScore: vi.fn(), getLeaderboard: vi.fn(), getMyTopScores: vi.fn() }
+  scoreService: { startRun: vi.fn(), saveScore: vi.fn(), getLeaderboard: vi.fn(), getMyTopScores: vi.fn(), getMyRank: vi.fn() }
 }));
 
 const mockedSave = vi.mocked(scoreService.saveScore);
+const mockedStartRun = vi.mocked(scoreService.startRun);
 
 const loggedIn = (selectedCharacter: 'boy' | null = 'boy'): PreloadedState => ({
   user: { id: 'u1', accountName: 'bob', username: 'Bob', token: 't', selectedCharacter },
@@ -32,6 +33,7 @@ describe('GamePage', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'performance'] });
     mockedSave.mockResolvedValue();
+    mockedStartRun.mockResolvedValue('run-1');
   });
 
   afterEach(() => {
@@ -63,8 +65,10 @@ describe('GamePage', () => {
     });
 
     expect(screen.getByRole('heading', { name: 'Partie terminée' })).toBeInTheDocument();
+    expect(mockedStartRun).toHaveBeenCalledTimes(1);
     expect(mockedSave).toHaveBeenCalledTimes(1);
-    const saved = mockedSave.mock.calls[0]?.[0] ?? 0;
+    expect(mockedSave.mock.calls[0]?.[0]).toBe('run-1');
+    const saved = mockedSave.mock.calls[0]?.[1] ?? 0;
     expect(saved).toBeGreaterThan(100);
     expect(store.getState().game.lastScore).toBe(saved);
     expect(screen.getByText('Score enregistré')).toBeInTheDocument();
@@ -88,6 +92,48 @@ describe('GamePage', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByText('Score enregistré')).toBeInTheDocument();
     expect(mockedSave).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts a new run on the server for every game', async () => {
+    mockedStartRun.mockResolvedValueOnce('run-1').mockResolvedValueOnce('run-2');
+    renderGame();
+    startGame();
+    await act(async () => {
+      vi.advanceTimersByTime(4_000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Rejouer' }));
+    await act(async () => {
+      vi.advanceTimersByTime(4_000);
+    });
+
+    expect(mockedStartRun).toHaveBeenCalledTimes(2);
+    expect(mockedSave.mock.calls.map((call) => call[0])).toEqual(['run-1', 'run-2']);
+  });
+
+  it('explains that the score cannot be saved when the run could not start, without crashing', async () => {
+    mockedStartRun.mockRejectedValueOnce({ message: 'Serveur injoignable, vérifie ta connexion', status: 0 });
+    renderGame();
+    startGame();
+    await act(async () => {
+      vi.advanceTimersByTime(4_000);
+    });
+
+    expect(screen.getByRole('heading', { name: 'Partie terminée' })).toBeInTheDocument();
+    expect(screen.getByText(/partie n’a pas pu être lancée sur le serveur/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument();
+    expect(mockedSave).not.toHaveBeenCalled();
+  });
+
+  it('shows a refusal of the server without offering a useless retry', async () => {
+    mockedSave.mockRejectedValueOnce({ message: 'Score impossible pour la durée de la partie', status: 422 });
+    renderGame();
+    startGame();
+    await act(async () => {
+      vi.advanceTimersByTime(4_000);
+    });
+
+    expect(screen.getByText(/Score impossible pour la durée de la partie/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument();
   });
 
   it('pauses when the tab is hidden and resumes on demand', async () => {

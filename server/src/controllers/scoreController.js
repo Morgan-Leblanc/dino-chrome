@@ -1,9 +1,16 @@
 import ScoreService from '../services/scoreService.js';
-import { parseScore } from '../lib/validation.js';
+import { parseRunId, parseScore } from '../lib/validation.js';
+
+/** Starts a game: its id must come back with the score (one score per run). */
+export const startRun = async (req, res) => {
+  const run = await ScoreService.createRun(req.user.id);
+  res.status(201).json({ success: true, data: { runId: run.id, startedAt: run.startedAt } });
+};
 
 export const saveScore = async (req, res) => {
+  const runId = parseRunId(req.body);
   const score = parseScore(req.body);
-  const { record, created } = await ScoreService.createScore({ score, userId: req.user.id });
+  const { record, created } = await ScoreService.saveRunScore({ runId, score, userId: req.user.id });
   res.status(created ? 201 : 200).json({
     success: true,
     message: created ? 'Score enregistré' : 'Score déjà enregistré',

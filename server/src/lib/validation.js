@@ -58,3 +58,14 @@ export const parseScore = (body) => {
   }
   return score;
 };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Id of the run returned by POST /api/scores/runs, required to save a score. */
+export const parseRunId = (body) => {
+  const { runId } = body ?? {};
+  if (typeof runId !== 'string' || !UUID_PATTERN.test(runId)) {
+    throw new HttpError(400, 'Partie invalide : relance une partie pour enregistrer ton score');
+  }
+  return runId.toLowerCase();
+};

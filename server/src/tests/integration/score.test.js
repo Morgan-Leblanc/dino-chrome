@@ -2,13 +2,26 @@ import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import app from '../../server.js';
 import { db } from '../../db/index.js';
-import { scores } from '../../db/schema.js';
-import { registerUser, seedScore } from '../helpers.js';
+import { gameRuns, scores } from '../../db/schema.js';
+import { maxPlausibleScore, RUN_MAX_AGE_MS } from '../../lib/scoreCeiling.js';
+import { ageRun, registerUser, seedScore } from '../helpers.js';
 
-const saveScore = (token, score) => request(app)
+const startRun = (token) => request(app)
+  .post('/api/scores/runs')
+  .set('Authorization', `Bearer ${token}`)
+  .send();
+
+const saveScore = (token, runId, score) => request(app)
   .post('/api/scores/savescore')
   .set('Authorization', `Bearer ${token}`)
-  .send({ score });
+  .send({ runId, score });
+
+/** Starts a run that began `seconds` ago and returns its id. */
+const runStartedAgo = async (token, seconds = 60) => {
+  const { body } = await startRun(token);
+  await ageRun(body.data.runId, seconds);
+  return body.data.runId;
+};
 
 describe('Score routes', () => {
   let token;
@@ -18,55 +31,148 @@ describe('Score routes', () => {
     ({ token, user } = await registerUser());
   });
 
-  describe('POST /api/scores/savescore', () => {
-    it('saves a score for the authenticated user', async () => {
-      const response = await saveScore(token, 100);
+  describe('POST /api/scores/runs', () => {
+    it('starts a run for the authenticated user', async () => {
+      const response = await startRun(token);
 
       expect(response.status).toBe(201);
-      expect(response.body.data).toMatchObject({ score: 100, userId: user.id });
+      expect(response.body.data.runId).toMatch(/^[0-9a-f-]{36}$/);
+      const [run] = await db.select().from(gameRuns).where(eq(gameRuns.id, response.body.data.runId));
+      expect(run).toMatchObject({ userId: user.id, consumed: false });
+    });
+
+    it('gives a different id to every run', async () => {
+      const [a, b] = await Promise.all([startRun(token), startRun(token)]);
+      expect(a.body.data.runId).not.toBe(b.body.data.runId);
+    });
+
+    it('forgets the expired runs of the player', async () => {
+      const old = await runStartedAgo(token, RUN_MAX_AGE_MS / 1000 + 60);
+      await startRun(token);
+
+      expect(await db.select().from(gameRuns).where(eq(gameRuns.id, old))).toHaveLength(0);
+    });
+
+    it('returns 401 without token', async () => {
+      const response = await request(app).post('/api/scores/runs');
+      expect(response.status).toBe(401);
+    });
+  });
+
+  describe('POST /api/scores/savescore', () => {
+    it('saves a plausible score of a run and consumes the run', async () => {
+      const runId = await runStartedAgo(token, 60);
+      const response = await saveScore(token, runId, 3000);
+
+      expect(response.status).toBe(201);
+      expect(response.body.data).toMatchObject({ score: 3000, userId: user.id });
+      const [run] = await db.select().from(gameRuns).where(eq(gameRuns.id, runId));
+      expect(run.consumed).toBe(true);
+    });
+
+    it('accepts the ceiling itself for the elapsed time', async () => {
+      const runId = await runStartedAgo(token, 30);
+      const response = await saveScore(token, runId, maxPlausibleScore(30_000));
+      expect(response.status).toBe(201);
+    });
+
+    it('refuses a score above what the run could reach, without consuming the run', async () => {
+      const runId = await runStartedAgo(token, 30);
+      const response = await saveScore(token, runId, maxPlausibleScore(30_000) + 100);
+
+      expect(response.status).toBe(422);
+      expect(response.body).toEqual({ success: false, error: expect.stringMatching(/impossible/) });
+      expect(await db.select().from(scores)).toHaveLength(0);
+      const [run] = await db.select().from(gameRuns).where(eq(gameRuns.id, runId));
+      expect(run.consumed).toBe(false);
+    });
+
+    it('refuses a big score sent right after the run started', async () => {
+      const { body } = await startRun(token);
+      const response = await saveScore(token, body.data.runId, 50_000);
+      expect(response.status).toBe(422);
+    });
+
+    it('refuses a save without run', async () => {
+      const response = await request(app)
+        .post('/api/scores/savescore')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ score: 10 });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ success: false, error: expect.stringMatching(/Partie invalide/) });
+    });
+
+    it.each([['not-a-uuid'], [42], ['']])('refuses a malformed run id %j', async (runId) => {
+      const response = await saveScore(token, runId, 10);
+      expect(response.status).toBe(400);
+    });
+
+    it('refuses an unknown run', async () => {
+      const response = await saveScore(token, '00000000-0000-4000-8000-000000000000', 10);
+      expect(response.status).toBe(404);
+    });
+
+    it("refuses another player's run, and leaves it usable by its owner", async () => {
+      const other = await registerUser({ accountName: 'other' });
+      const runId = await runStartedAgo(other.token, 60);
+
+      const stolen = await saveScore(token, runId, 100);
+      expect(stolen.status).toBe(404);
+      expect(stolen.body.error).toBe('Partie introuvable');
+
+      expect((await saveScore(other.token, runId, 100)).status).toBe(201);
+    });
+
+    it('refuses a second score for a consumed run', async () => {
+      const runId = await runStartedAgo(token, 60);
+      expect((await saveScore(token, runId, 100)).status).toBe(201);
+
+      const response = await saveScore(token, runId, 200);
+      expect(response.status).toBe(409);
+      expect(await db.select().from(scores)).toHaveLength(1);
+    });
+
+    it('answers the same save of a run twice (retry) without inserting it twice', async () => {
+      const runId = await runStartedAgo(token, 60);
+      const [first, second] = await Promise.all([saveScore(token, runId, 42), saveScore(token, runId, 42)]);
+      const third = await saveScore(token, runId, 42);
+
+      expect([first.status, second.status].sort()).toEqual([200, 201]);
+      expect(third.status).toBe(200);
+      expect(second.body.data.id).toBe(first.body.data.id);
+      expect(third.body.data.id).toBe(first.body.data.id);
+      expect(await db.select().from(scores).where(eq(scores.userId, user.id))).toHaveLength(1);
+    });
+
+    it('refuses an expired run', async () => {
+      const runId = await runStartedAgo(token, RUN_MAX_AGE_MS / 1000 + 1);
+      const response = await saveScore(token, runId, 100);
+
+      expect(response.status).toBe(410);
+      expect(response.body.error).toMatch(/expirée/);
     });
 
     it('ignores a userId sent in the body', async () => {
       const other = await registerUser({ accountName: 'other' });
+      const runId = await runStartedAgo(token, 60);
       const response = await request(app)
         .post('/api/scores/savescore')
         .set('Authorization', `Bearer ${token}`)
-        .send({ score: 5, userId: other.user.id });
+        .send({ runId, score: 5, userId: other.user.id });
 
       expect(response.status).toBe(201);
       expect(response.body.data.userId).toBe(user.id);
     });
 
-    it('does not insert the same score twice for a game saved twice in a row', async () => {
-      const [first, second] = await Promise.all([saveScore(token, 42), saveScore(token, 42)]);
-      const third = await saveScore(token, 42);
-
-      expect([first.status, second.status].sort()).toEqual([200, 201]);
-      expect(third.status).toBe(200);
-      expect(third.body.data.id).toBe(first.body.data.id);
-      expect(second.body.data.id).toBe(first.body.data.id);
-
-      const rows = await db.select().from(scores).where(eq(scores.userId, user.id));
-      expect(rows).toHaveLength(1);
-    });
-
-    it('still saves a different score, or the same score of another player', async () => {
-      const other = await registerUser({ accountName: 'other' });
-
-      expect((await saveScore(token, 42)).status).toBe(201);
-      expect((await saveScore(token, 43)).status).toBe(201);
-      expect((await saveScore(other.token, 42)).status).toBe(201);
-
-      expect(await db.select().from(scores)).toHaveLength(3);
-    });
-
     it.each([[{}], [{ score: 'abc' }], [{ score: -1 }], [{ score: 1.5 }], [{ score: 10_000_001 }], [{ score: '12' }]])(
-      'returns 400 for invalid payload %j',
+      'returns 400 for invalid score %j',
       async (body) => {
+        const runId = await runStartedAgo(token, 60);
         const response = await request(app)
           .post('/api/scores/savescore')
           .set('Authorization', `Bearer ${token}`)
-          .send(body);
+          .send({ runId, ...body });
 
         expect(response.status).toBe(400);
         expect(response.body).toEqual({ success: false, error: expect.stringMatching(/Score invalide/) });
@@ -90,7 +196,7 @@ describe('Score routes', () => {
     });
 
     it('returns 401 with an invalid token', async () => {
-      const response = await saveScore('not-a-real-token', 100);
+      const response = await saveScore('not-a-real-token', '00000000-0000-4000-8000-000000000000', 100);
       expect(response.status).toBe(401);
     });
   });
@@ -98,7 +204,7 @@ describe('Score routes', () => {
   describe('GET /api/scores/me', () => {
     it("returns the authenticated user's 3 best scores", async () => {
       for (const score of [10, 50, 30, 40]) {
-        await saveScore(token, score);
+        await seedScore(user.id, score);
       }
 
       const response = await request(app).get('/api/scores/me').set('Authorization', `Bearer ${token}`);
@@ -118,7 +224,7 @@ describe('Score routes', () => {
   describe('GET /api/scores/topscore/:userId (legacy)', () => {
     it("returns the authenticated user's 3 best scores", async () => {
       for (const score of [10, 50, 30, 40]) {
-        await saveScore(token, score);
+        await seedScore(user.id, score);
       }
 
       const response = await request(app)

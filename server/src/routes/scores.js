@@ -4,13 +4,15 @@ import {
   getMyRank,
   getMyTopScores,
   getTopThreeScoresLegacy,
-  saveScore
+  saveScore,
+  startRun
 } from '../controllers/scoreController.js';
 import requireAuth from '../middlewares/auth/requireAuth.js';
-import { scoreLimiter } from '../middlewares/security/index.js';
+import { runLimiter, scoreLimiter } from '../middlewares/security/index.js';
 
 const router = Router();
 
+router.post('/runs', runLimiter, requireAuth, startRun);
 router.post('/savescore', scoreLimiter, requireAuth, saveScore);
 router.get('/me', requireAuth, getMyTopScores);
 router.get('/me/rank', requireAuth, getMyRank);

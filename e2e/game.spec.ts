@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { countScores, register, uniqueAccount } from './helpers';
+import { API_URL, countScores, frenchNumber, register, uniqueAccount } from './helpers';
 
 const watchSaves = (page: Page) => {
   const saves: number[] = [];
@@ -98,6 +98,29 @@ test('a bot plays a full run with the keyboard, then the score is saved once and
   await expect(page.getByText(`Dernière partie : ${finalScore} points`)).toBeVisible();
   await page.getByRole('button', { name: 'Mes scores' }).click();
   await expect(page.getByRole('dialog', { name: 'Mes meilleurs scores' }).getByRole('listitem')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  // Global leaderboard: the player's row is highlighted, or their position is shown under the top 10.
+  await page.getByRole('button', { name: 'Classement' }).click();
+  const leaderboard = page.getByRole('dialog', { name: 'Classement' });
+  const mine = leaderboard.locator('li[aria-current="true"], [data-testid="my-rank"]');
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText(frenchNumber(finalScore));
+});
+
+test('the API refuses a score sent without a game run, or beyond what the run allows', async ({ page, request }) => {
+  await register(page, uniqueAccount('e2e_cheat'));
+  const token = await page.evaluate(() => localStorage.getItem('token'));
+  const headers = { Authorization: `Bearer ${token}` };
+
+  const withoutRun = await request.post(`${API_URL}/api/scores/savescore`, { headers, data: { score: 999_999 } });
+  expect(withoutRun.status()).toBe(400);
+
+  const run = await request.post(`${API_URL}/api/scores/runs`, { headers });
+  expect(run.status()).toBe(201);
+  const { data } = (await run.json()) as { data: { runId: string } };
+  const tooHigh = await request.post(`${API_URL}/api/scores/savescore`, { headers, data: { runId: data.runId, score: 999_999 } });
+  expect(tooHigh.status()).toBe(422);
 });
 
 test('the game pauses when the tab is hidden', async ({ page }) => {

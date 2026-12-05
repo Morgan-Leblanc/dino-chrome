@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { scores, user } from '../db/schema.js';
+import { gameRuns, scores, user } from '../db/schema.js';
+import { HttpError } from '../lib/httpError.js';
+import { maxPlausibleScore, RUN_MAX_AGE_MS } from '../lib/scoreCeiling.js';
 
 const LEADERBOARD_SIZE = 10;
 const TOP_SCORES_SIZE = 3;
-// Same player + same score within this window = the same game sent twice.
-const DUPLICATE_WINDOW_SECONDS = 5;
 
 const toScore = (row) => ({
   id: row.id,
@@ -14,31 +14,54 @@ const toScore = (row) => ({
   createdAt: row.createdAt
 });
 
-// Returns { record, created }: created is false when the score was already saved just before.
-const createScore = async ({ score, userId }) => db.transaction(async (tx) => {
-  // Serialise the saves of a player so two simultaneous requests cannot both insert.
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`);
-
-  const [existing] = await tx
-    .select()
-    .from(scores)
+/** Starts a game on the server, and forgets the player's runs too old to be saved. */
+const createRun = async (userId) => {
+  await db
+    .delete(gameRuns)
     .where(and(
-      eq(scores.userId, userId),
-      eq(scores.score, score),
-      gt(scores.createdAt, sql`now() - make_interval(secs => ${DUPLICATE_WINDOW_SECONDS})`)
-    ))
-    .orderBy(desc(scores.createdAt))
-    .limit(1);
+      eq(gameRuns.userId, userId),
+      lt(gameRuns.startedAt, sql`now() - make_interval(secs => ${RUN_MAX_AGE_MS / 1000})`)
+    ));
+  const [run] = await db.insert(gameRuns).values({ userId }).returning();
+  return run;
+};
 
-  if (existing) {
-    return { record: toScore(existing), created: false };
+/**
+ * Saves the score of a run. Returns { record, created }: created is false when the same score
+ * was already saved for this run (a retried request), so a game never counts twice.
+ * Throws an HttpError when the run is unknown, someone else's, expired, already scored,
+ * or when the score is above what the elapsed time allows.
+ */
+const saveRunScore = async ({ runId, userId, score }) => db.transaction(async (tx) => {
+  // Row lock: two simultaneous saves of the same run are handled one after the other.
+  // Elapsed time is measured on the database clock, the same one that set started_at.
+  const [run] = await tx
+    .select({
+      userId: gameRuns.userId,
+      consumed: gameRuns.consumed,
+      elapsedMs: sql`extract(epoch from (now() - ${gameRuns.startedAt})) * 1000`.mapWith(Number)
+    })
+    .from(gameRuns)
+    .where(eq(gameRuns.id, runId))
+    .for('update');
+
+  // Someone else's run answers like an unknown one.
+  if (!run || run.userId !== userId) throw new HttpError(404, 'Partie introuvable');
+
+  if (run.consumed) {
+    const [existing] = await tx.select().from(scores).where(eq(scores.runId, runId));
+    if (existing && existing.score === score) return { record: toScore(existing), created: false };
+    throw new HttpError(409, 'Cette partie a déjà un score enregistré');
   }
 
-  const [newScore] = await tx
-    .insert(scores)
-    .values({ score, userId })
-    .returning();
+  if (run.elapsedMs > RUN_MAX_AGE_MS) throw new HttpError(410, 'Partie expirée : relance une partie');
 
+  if (score > maxPlausibleScore(run.elapsedMs)) {
+    throw new HttpError(422, 'Score impossible pour la durée de la partie');
+  }
+
+  await tx.update(gameRuns).set({ consumed: true }).where(eq(gameRuns.id, runId));
+  const [newScore] = await tx.insert(scores).values({ score, userId, runId }).returning();
   return { record: toScore(newScore), created: true };
 });
 
@@ -91,7 +114,8 @@ const getPlayerRank = async (userId) => {
 };
 
 const ScoreService = {
-  createScore,
+  createRun,
+  saveRunScore,
   getTopThreeScores,
   getLeaderboard,
   getPlayerRank

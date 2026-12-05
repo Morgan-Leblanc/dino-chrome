@@ -49,12 +49,16 @@ Commandes : Espace, flèche du haut ou W pour sauter, toucher l'écran sur mobil
 | POST | `/api/auth/register` | public, limité | inscription (ouvre une session) |
 | POST | `/api/auth/login` | public, limité | connexion |
 | POST | `/api/auth/logout` | jeton | révoque la session |
-| POST | `/api/scores/savescore` | jeton, limité | enregistre un score (doublon < 5 s ignoré) |
-| GET | `/api/scores/me` | jeton | 3 meilleurs scores du joueur |
-| GET | `/api/scores/leaderboard` | public | 10 meilleurs scores |
+| POST | `/api/scores/runs` | jeton, limité | démarre une partie côté serveur, renvoie `runId` |
+| POST | `/api/scores/savescore` | jeton, limité | `{ runId, score }` : un score par partie, refusé si la partie est inconnue, d'un autre joueur, déjà notée, expirée (> 2 h) ou si le score dépasse le plafond |
+| GET | `/api/scores/me` | jeton | 3 meilleures parties du joueur |
+| GET | `/api/scores/me/rank` | jeton | rang et meilleur score du joueur au classement (`null` sans score) |
+| GET | `/api/scores/leaderboard` | public | top 10 des joueurs (meilleur score de chacun, égalité : le plus ancien d'abord) |
 | GET | `/api/users/me` | jeton | profil |
 
-Erreurs : toujours `{ "success": false, "error": "<message>" }`. Limites : 300 requêtes / 15 min par IP sur l'API, 20 tentatives d'auth / 15 min, 20 scores / min.
+Erreurs : toujours `{ "success": false, "error": "<message>" }`. Limites : 300 requêtes / 15 min par IP sur l'API, 20 tentatives d'auth / 15 min, 30 parties lancées / min, 20 scores / min.
+
+Plafond anti-triche ([server/src/lib/scoreCeiling.js](server/src/lib/scoreCeiling.js)) : le moteur donne 60 points par seconde de jeu (l'accélération ×1,5 toutes les 10 s ne touche que les obstacles), donc pour `t` secondes mesurées par le serveur entre la création de la partie et l'envoi du score : `plafond = floor(60 × (1,02 × t + 10))` (10 s de latence au lancement, 2 % d'écart d'horloge).
 
 ## Déploiement Vercel + Neon
 
