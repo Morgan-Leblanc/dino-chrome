@@ -29,10 +29,3 @@ class ResizeObserverStub {
 
 Object.assign(window, { ResizeObserver: ResizeObserverStub });
 window.HTMLElement.prototype.scrollIntoView = () => {};
-
-// jsdom has no media playback.
-Object.assign(window.HTMLMediaElement.prototype, {
-  play: () => Promise.resolve(),
-  pause: () => {},
-  load: () => {}
-});

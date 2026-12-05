@@ -36,7 +36,7 @@ Base de test : `createdb dino_test` (ou `TEST_DATABASE_URL` vers une autre base)
 ## Organisation du client
 
 - `src/features/game/engine/` : moteur sans React (simulation à pas fixe, collisions sur hitbox, testé seul) ;
-- `src/features/game/` : rendu DOM (`renderer.ts`), boucle `requestAnimationFrame` (`useGameEngine`), contrôles, musique, écrans ;
+- `src/features/game/` : rendu DOM (`renderer.ts`), boucle `requestAnimationFrame` (`useGameEngine`), contrôles, musique (`music/chiptune.ts` + `useGameMusic`), écrans ;
 - `src/features/{auth,launcher,scores}/` : écrans et appels API ;
 - `src/lib/` (client HTTP, variables d'env), `src/store/` (Redux, session persistée).
 
@@ -59,6 +59,10 @@ Commandes : Espace, flèche du haut ou W pour sauter, toucher l'écran sur mobil
 Erreurs : toujours `{ "success": false, "error": "<message>" }`. Limites : 300 requêtes / 15 min par IP sur l'API, 20 tentatives d'auth / 15 min, 30 parties lancées / min, 20 scores / min.
 
 Plafond anti-triche ([server/src/lib/scoreCeiling.js](server/src/lib/scoreCeiling.js)) : le moteur donne 60 points par seconde de jeu (l'accélération ×1,5 toutes les 10 s ne touche que les obstacles), donc pour `t` secondes mesurées par le serveur entre la création de la partie et l'envoi du score : `plafond = floor(60 × (1,02 × t + 10))` (10 s de latence au lancement, 2 % d'écart d'horloge).
+
+## Crédits audio
+
+La musique de fond est une boucle chiptune originale composée pour ce jeu (8 mesures, 140 BPM) et générée par le code en temps réel avec la Web Audio API ([client/src/features/game/music/chiptune.ts](client/src/features/game/music/chiptune.ts)) : aucun fichier audio ni œuvre tierce. Elle relève de la même licence que le reste du dépôt.
 
 ## Déploiement Vercel + Neon
 

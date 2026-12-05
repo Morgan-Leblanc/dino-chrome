@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GAME_MUSIC } from './assets';
+import { STEP_DURATION, createBus, createVoices, scheduleStep, type ChiptuneVoices } from './music/chiptune';
 
 const MUTED_STORAGE_KEY = 'dino:muted';
-
-/** Browsers may refuse playback (autoplay policy): the game then goes on silently. */
-const safePlay = (audio: HTMLAudioElement) => {
-  try {
-    audio.play()?.catch(() => {});
-  } catch {
-    // Old engines throw synchronously instead of rejecting.
-  }
-};
+/** The scheduler wakes up this often and queues the notes due within the look-ahead window. */
+const TICK_MS = 25;
+const LOOK_AHEAD = 0.12;
 
 const readMuted = () => {
   try {
@@ -20,37 +14,99 @@ const readMuted = () => {
   }
 };
 
-/** Background music: created on first play (the file is 5 MB), always stopped on unmount. */
+type AudioContextConstructor = typeof AudioContext;
+
+const getAudioContextClass = (): AudioContextConstructor | undefined =>
+  window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext;
+
+/** Browsers may refuse to start audio (autoplay policy): the game then goes on silently. */
+const safely = (action: () => Promise<void> | undefined) => {
+  try {
+    action()?.catch(() => {});
+  } catch {
+    // Old engines throw synchronously instead of rejecting.
+  }
+};
+
+interface Session {
+  ctx: AudioContext;
+  voices: ChiptuneVoices;
+  bus: GainNode | null;
+  step: number;
+  nextTime: number;
+  timer: ReturnType<typeof setInterval> | null;
+}
+
+/** Stops the scheduler and freezes the context clock, so `play()` resumes where it left off. */
+const halt = (session: Session) => {
+  if (session.timer !== null) clearInterval(session.timer);
+  session.timer = null;
+  safely(() => session.ctx.suspend());
+};
+
+/**
+ * Background music: an original chiptune loop synthesized with the Web Audio API.
+ * The AudioContext is only created on the first `play()` (after a user gesture) and closed on unmount.
+ */
 export const useGameMusic = () => {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const sessionRef = useRef<Session | null>(null);
   const [muted, setMuted] = useState(readMuted);
   const mutedRef = useRef(muted);
 
-  const getAudio = useCallback(() => {
-    if (!audioRef.current) {
-      const audio = new Audio(GAME_MUSIC);
-      audio.loop = true;
-      audio.volume = 0.3;
-      audio.preload = 'auto';
-      audioRef.current = audio;
+  const getSession = useCallback(() => {
+    if (sessionRef.current) return sessionRef.current;
+    const AudioContextClass = getAudioContextClass();
+    if (!AudioContextClass) return null;
+    try {
+      const ctx = new AudioContextClass();
+      sessionRef.current = { ctx, voices: createVoices(ctx), bus: null, step: 0, nextTime: 0, timer: null };
+    } catch {
+      return null;
     }
-    return audioRef.current;
+    return sessionRef.current;
   }, []);
+
+  const start = useCallback(() => {
+    const session = getSession();
+    if (!session || session.timer !== null) return;
+    if (!session.bus) {
+      session.bus = createBus(session.ctx);
+      session.step = 0;
+      session.nextTime = session.ctx.currentTime + 0.05;
+    }
+    const tick = () => {
+      const { ctx, voices, bus } = session;
+      if (!bus) return;
+      // After a long suspension, never try to catch up on missed notes.
+      if (session.nextTime < ctx.currentTime) session.nextTime = ctx.currentTime + 0.02;
+      while (session.nextTime < ctx.currentTime + LOOK_AHEAD) {
+        scheduleStep(voices, bus, session.step, session.nextTime);
+        session.step += 1;
+        session.nextTime += STEP_DURATION;
+      }
+    };
+    safely(() => session.ctx.resume());
+    tick();
+    session.timer = setInterval(tick, TICK_MS);
+  }, [getSession]);
 
   const play = useCallback(() => {
     if (mutedRef.current) return;
-    safePlay(getAudio());
-  }, [getAudio]);
+    start();
+  }, [start]);
 
   const pause = useCallback(() => {
-    audioRef.current?.pause();
+    const session = sessionRef.current;
+    if (session) halt(session);
   }, []);
 
   const stop = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.pause();
-    audio.currentTime = 0;
+    const session = sessionRef.current;
+    if (!session) return;
+    halt(session);
+    // Dropping the bus silences the notes already queued; the next play restarts the loop.
+    session.bus?.disconnect();
+    session.bus = null;
   }, []);
 
   const toggleMuted = useCallback(
@@ -63,20 +119,20 @@ export const useGameMusic = () => {
       } catch {
         // Private mode: the preference only lasts for this page.
       }
-      if (next) audioRef.current?.pause();
-      else if (isPlaying) safePlay(getAudio());
+      if (next) pause();
+      else if (isPlaying) start();
     },
-    [getAudio]
+    [pause, start]
   );
 
   useEffect(
     () => () => {
-      const audio = audioRef.current;
-      if (!audio) return;
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
-      audioRef.current = null;
+      const session = sessionRef.current;
+      if (!session) return;
+      if (session.timer !== null) clearInterval(session.timer);
+      session.bus?.disconnect();
+      safely(() => session.ctx.close());
+      sessionRef.current = null;
     },
     []
   );
