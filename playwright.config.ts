@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Smoke test of the real stack: Express API (local Postgres from server/.env) + CRA dev server.
+// Smoke test of the real stack: Express API (local Postgres from server/.env) + Vite dev server.
 // Dedicated ports so it never reuses another app listening on 3000/5001.
 const CLIENT_PORT = 3100;
 const API_PORT = 5101;
@@ -13,7 +13,10 @@ export default defineConfig({
     baseURL: `http://localhost:${CLIENT_PORT}`,
     trace: 'retain-on-failure'
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /mobile\.spec\.ts/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /mobile\.spec\.ts/ }
+  ],
   webServer: [
     {
       command: 'npm run start --workspace server',
@@ -27,12 +30,11 @@ export default defineConfig({
       timeout: 30_000
     },
     {
-      command: 'npm run start --workspace client',
+      command: 'npm run dev --workspace client',
       url: `http://localhost:${CLIENT_PORT}`,
       env: {
         PORT: String(CLIENT_PORT),
-        BROWSER: 'none',
-        REACT_APP_API_URL: `http://localhost:${API_PORT}`
+        VITE_API_URL: `http://localhost:${API_PORT}`
       },
       reuseExistingServer: false,
       timeout: 120_000
