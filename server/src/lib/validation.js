@@ -12,11 +12,22 @@ const requireString = (value, message) => {
   return value;
 };
 
+const parsePseudoValue = (value, missing) => {
+  const display = requireString(value, missing).trim();
+  if (display.length > LIMITS.username.max) {
+    throw new HttpError(400, `Le pseudo doit contenir au plus ${LIMITS.username.max} caractères`);
+  }
+  return display;
+};
+
+/** Pseudo chosen after a first Google/Discord sign-in: same rules as at registration. */
+export const parsePseudo = (body) => parsePseudoValue(body?.username, 'Le pseudo est requis');
+
 export const parseRegistration = (body) => {
   const { accountName, username, password } = body ?? {};
   const missing = 'Tous les champs sont requis';
   const name = requireString(accountName, missing).trim();
-  const display = requireString(username, missing).trim();
+  const display = parsePseudoValue(username, missing);
   requireString(password, missing);
 
   if (name.length < LIMITS.accountName.min || name.length > LIMITS.accountName.max) {
@@ -24,9 +35,6 @@ export const parseRegistration = (body) => {
   }
   if (!LIMITS.accountName.pattern.test(name)) {
     throw new HttpError(400, 'Le nom de compte ne peut contenir que des lettres, chiffres, "_" et "."');
-  }
-  if (display.length > LIMITS.username.max) {
-    throw new HttpError(400, `Le pseudo doit contenir au plus ${LIMITS.username.max} caractères`);
   }
   if (password.length < LIMITS.password.min) {
     throw new HttpError(400, `Le mot de passe doit contenir au moins ${LIMITS.password.min} caractères`);

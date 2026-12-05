@@ -49,6 +49,11 @@ Commandes : Espace, flèche du haut ou W pour sauter, toucher l'écran sur mobil
 | POST | `/api/auth/register` | public, limité | inscription (ouvre une session) |
 | POST | `/api/auth/login` | public, limité | connexion |
 | POST | `/api/auth/logout` | jeton | révoque la session |
+| GET | `/api/auth/providers` | public | fournisseurs Google/Discord activés (`{ providers: [...] }`, sans secret) |
+| GET | `/api/auth/oauth/:provider` | navigation | démarre la connexion Google/Discord (`origin`, `challenge`) |
+| GET | `/api/auth/oauth/complete` | navigation | retour de Better Auth : code à usage unique vers `<origin>/auth/callback#code=` |
+| POST | `/api/auth/oauth/exchange` | public, limité | `{ code, verifier }` → `{ token, user }` |
+| POST | `/api/users/me/username` | jeton | `{ username }` : choisit le pseudo (obligatoire avant de jouer après une 1re connexion Google/Discord) |
 | POST | `/api/scores/runs` | jeton, limité | démarre une partie côté serveur, renvoie `runId` |
 | POST | `/api/scores/savescore` | jeton, limité | `{ runId, score }` : un score par partie, refusé si la partie est inconnue, d'un autre joueur, déjà notée, expirée (> 2 h) ou si le score dépasse le plafond |
 | GET | `/api/scores/me` | jeton | 3 meilleures parties du joueur |
@@ -63,6 +68,16 @@ Plafond anti-triche ([server/src/lib/scoreCeiling.js](server/src/lib/scoreCeilin
 ## Crédits audio
 
 La musique de fond est une boucle chiptune originale composée pour ce jeu (8 mesures, 140 BPM) et générée par le code en temps réel avec la Web Audio API ([client/src/features/game/music/chiptune.ts](client/src/features/game/music/chiptune.ts)) : aucun fichier audio ni œuvre tierce. Elle relève de la même licence que le reste du dépôt.
+
+## Connexion Google / Discord
+
+Chaque fournisseur ne s'active que si ses deux variables sont définies sur le projet **server** (`GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID` + `DISCORD_CLIENT_SECRET`). Sans elles : aucun bouton, rien ne change. Le client demande la liste à `/api/auth/providers`.
+
+- Inscription ouverte : la 1re connexion crée le compte avec un nom de compte généré (`marie_3fa9`) ; le joueur choisit ensuite son pseudo (écran `/welcome`), l'API refuse de lancer une partie avant.
+- Liaison : une connexion rejoint un compte existant seulement si les deux e-mails sont vérifiés (ex. Google puis Discord avec le même e-mail vérifié). Un e-mail non vérifié (Discord `verified: false`) ou absent est remplacé par un e-mail factice : compte séparé, jamais de prise de contrôle. Les comptes « nom de compte + mot de passe » n'ont pas d'e-mail réel, ils ne sont donc jamais liés.
+- Deux domaines : Better Auth gère state + PKCE avec le fournisseur et ouvre une session (cookie sur le domaine de l'API). `/api/auth/oauth/complete` la transforme en code à usage unique (60 s), supprime le cookie et renvoie vers `<client>/auth/callback#code=…`. Le fragment n'est envoyé à aucun serveur ni dans un Referer, le client l'efface immédiatement et échange le code contre le jeton avec un `verifier` gardé en `sessionStorage` (seul son SHA-256 a transité) : un code volé est inutilisable. Le jeton n'apparaît jamais dans une URL. Origines de retour limitées à `FRONTEND_URL(S)` (+ `localhost:3000` hors prod).
+- Scopes : Google `openid email profile`, Discord `identify email`.
+- URL de callback à déclarer : `<BETTER_AUTH_URL>/api/auth/callback/google` et `<BETTER_AUTH_URL>/api/auth/callback/discord` (voir [VERCEL.md](VERCEL.md)).
 
 ## Déploiement Vercel + Neon
 

@@ -38,6 +38,16 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { name: 'Dino Game' })).toBeInTheDocument();
   });
 
+  it('asks a player created by Google/Discord for a pseudo before the launcher', async () => {
+    renderAt('/launcher', { ...session, user: { id: 'u1', accountName: 'bob', username: 'Bob', token: 't', selectedCharacter: null, needsProfile: true } });
+    expect(await screen.findByRole('heading', { name: 'Choisis ton pseudo' })).toBeInTheDocument();
+  });
+
+  it('leaves the pseudo step once the pseudo is chosen', async () => {
+    renderAt('/welcome', session);
+    expect(await screen.findByRole('heading', { name: 'Dino Game' })).toBeInTheDocument();
+  });
+
   it('redirects unknown paths', () => {
     renderAt('/nope');
     expect(screen.getByRole('heading', { name: 'Créer un compte' })).toBeInTheDocument();

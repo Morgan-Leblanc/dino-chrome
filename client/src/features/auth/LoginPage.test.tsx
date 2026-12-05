@@ -6,7 +6,7 @@ import { renderWithProviders } from '../../test/renderWithProviders';
 import { TOKEN_STORAGE_KEY } from '../../lib/api';
 
 vi.mock('./authService', () => ({
-  authService: { login: vi.fn(), register: vi.fn(), logout: vi.fn() }
+  authService: { login: vi.fn(), register: vi.fn(), logout: vi.fn(), getProviders: vi.fn().mockResolvedValue([]) }
 }));
 
 const mockedLogin = vi.mocked(authService.login);

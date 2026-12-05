@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { APIError } from 'better-auth/api';
 import { auth } from '../lib/auth.js';
 import { HttpError } from '../lib/httpError.js';
+import { placeholderEmail } from '../lib/socialProviders.js';
 
 const DUPLICATE_CODES = new Set(['USERNAME_IS_ALREADY_TAKEN', 'USER_ALREADY_EXISTS', 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL']);
 
@@ -15,9 +15,8 @@ const REGISTER_MESSAGES = {
 
 const errorCode = (error) => (error instanceof APIError ? error.body?.code : undefined);
 
-// Players only pick an account name; Better Auth still needs a unique e-mail per user.
-const placeholderEmail = () => `${randomUUID()}@users.dino-chrome.invalid`;
-
+// Players only pick an account name; Better Auth still needs a unique e-mail per user
+// (placeholderEmail, shared with Google/Discord sign-ins without a verified e-mail).
 export const sanitizeUser = (user) => {
   const accountName = user.displayUsername || user.username;
 
@@ -25,6 +24,8 @@ export const sanitizeUser = (user) => {
     id: user.id,
     accountName,
     username: user.name,
+    // Created by Google/Discord and no pseudo chosen yet: the client asks for one before playing.
+    needsProfile: user.profileCompleted === false,
     createdAt: user.createdAt
   };
 };

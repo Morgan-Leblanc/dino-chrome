@@ -4,6 +4,8 @@ export interface AuthUser {
   id: string;
   accountName: string;
   username: string;
+  /** true for a player created by Google/Discord who has not chosen a pseudo yet. */
+  needsProfile?: boolean;
   createdAt: string;
 }
 
@@ -18,7 +20,26 @@ export interface AuthSession {
   token: string;
 }
 
+export type SocialProvider = 'google' | 'discord';
+
 export const authService = {
+  /** Sign-in providers enabled on the API (none when it has no Google/Discord configuration). */
+  getProviders: async (): Promise<SocialProvider[]> => {
+    const { data } = await api.get<{ data: { providers: string[] } }>('/api/auth/providers');
+    return data.data.providers.filter((id): id is SocialProvider => id === 'google' || id === 'discord');
+  },
+
+  /** Trades the one-time code of a Google/Discord sign-in (plus this tab's verifier) for a session. */
+  exchangeOAuthCode: async (code: string, verifier: string): Promise<AuthSession> => {
+    const { data } = await api.post<AuthResponse>('/api/auth/oauth/exchange', { code, verifier });
+    return data.data;
+  },
+
+  setPseudo: async (username: string): Promise<AuthUser> => {
+    const { data } = await api.post<{ user: AuthUser }>('/api/users/me/username', { username });
+    return data.user;
+  },
+
   login: async (accountName: string, password: string): Promise<AuthSession> => {
     const { data } = await api.post<AuthResponse>('/api/auth/login', { accountName, password });
     return data.data;

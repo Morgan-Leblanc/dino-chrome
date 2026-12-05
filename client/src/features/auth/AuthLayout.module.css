@@ -36,3 +36,7 @@
   flex-direction: column;
   gap: 16px;
 }
+
+.intro {
+  margin: 0;
+}

@@ -39,6 +39,10 @@ describe('AuthService', () => {
   it('sanitizeUser falls back to username when displayUsername is missing', () => {
     const createdAt = new Date();
     expect(sanitizeUser({ id: 'u1', username: 'acc', name: 'Name', createdAt, email: 'x@y.z' }))
-      .toEqual({ id: 'u1', accountName: 'acc', username: 'Name', createdAt });
+      .toEqual({ id: 'u1', accountName: 'acc', username: 'Name', needsProfile: false, createdAt });
+  });
+
+  it('sanitizeUser flags players who still have to choose a pseudo', () => {
+    expect(sanitizeUser({ id: 'u1', username: 'acc', name: 'Name', profileCompleted: false }).needsProfile).toBe(true);
   });
 });

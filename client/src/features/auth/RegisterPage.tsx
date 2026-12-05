@@ -4,6 +4,7 @@ import { getErrorMessage } from '../../lib/api';
 import { AuthLayout } from './AuthLayout';
 import classes from './AuthLayout.module.css';
 import { authService } from './authService';
+import { SocialButtons } from './SocialButtons';
 import { useStartSession } from './useStartSession';
 
 // Mirrors the server rules (Better Auth username plugin + password length).
@@ -39,6 +40,7 @@ export const RegisterPage = () => {
       switchLabel="Se connecter"
       switchTo="/login"
     >
+      <SocialButtons />
       <form onSubmit={handleSubmit} className={classes.form}>
         <TextInput
           label="Nom de compte"

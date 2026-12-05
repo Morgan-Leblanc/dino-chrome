@@ -1,0 +1,80 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Shared shape. Each brand keeps its own colours, font and logo (see below). */
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font-family: 'Roboto', Arial, sans-serif;
+  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 20px;
+  letter-spacing: 0.25px;
+  -webkit-font-smoothing: antialiased;
+  cursor: pointer;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 3px;
+}
+
+.button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.logo {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* Google, light theme: white fill, #747775 stroke, #1F1F1F text, Roboto Medium 14px. */
+.google {
+  background: #ffffff;
+  border: 1px solid #747775;
+  color: #1f1f1f;
+}
+
+.google:hover:not(:disabled) {
+  background: #f8faff;
+  box-shadow: 0 1px 2px rgb(60 64 67 / 0.3), 0 1px 3px 1px rgb(60 64 67 / 0.15);
+}
+
+/* Discord: white Clyde and text on Blurple. */
+.discord {
+  background: #5865f2;
+  border: 1px solid #5865f2;
+  color: #ffffff;
+}
+
+.discord:hover:not(:disabled) {
+  background: #4752c4;
+  border-color: #4752c4;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+  font-size: 1rem;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  border-top: 2px solid var(--parchment-deep);
+}
