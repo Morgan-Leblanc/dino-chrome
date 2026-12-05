@@ -61,7 +61,7 @@ export const StartButton = ({ onStart, finalScore }: StartButtonProps) => (
             textAlign: 'center',
           }}
         >
-          <Text fz={{ base: 'md', sm: 'xl' }} w={{ base: '100%', sm: 700 }} mb={20}>
+          <Text fz={{ base: 'md', sm: 'xl' }} fw={700} mb={20}>
             Score Final: {finalScore}
           </Text>
 
