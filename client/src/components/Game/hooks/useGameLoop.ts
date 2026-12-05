@@ -2,6 +2,7 @@ import { useRef, useEffect, useCallback } from 'react';
 import { GameState } from '../types';
 import { useCollisions } from './useCollisions';
 import { useBackground } from './useBackground';
+import { GAME_CONFIG } from '../config/gameConfig';
 
 interface UseGameLoopProps {
   gameState: GameState;
@@ -39,14 +40,14 @@ export const useGameLoop = ({
     const character = document.querySelector('[data-character]');
     if (!character) return;
 
-    const characterHitbox = getHitbox(character);
+    const characterHitbox = getHitbox(character, GAME_CONFIG.CHARACTER_HITBOX_SIZE);
     const currentObstacles = gameStateRef.current.obstacles;
     
     for (const obstacle of currentObstacles) {
       const obstacleElement = document.querySelector(`[data-obstacle-id="${obstacle.id}"]`);
       if (!obstacleElement) continue;
 
-      const obstacleHitbox = getHitbox(obstacleElement);
+      const obstacleHitbox = getHitbox(obstacleElement, GAME_CONFIG.OBSTACLE_HITBOX_SIZE);
       if (isColliding(characterHitbox, obstacleHitbox)) {
         onCollision();
         return;
