@@ -1,0 +1,89 @@
+.fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.legend {
+  font-weight: 600;
+  text-align: center;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 168px));
+  justify-content: center;
+  gap: 20px;
+}
+
+.option {
+  cursor: pointer;
+  display: block;
+  position: relative;
+}
+
+/* The real radio covers the card, invisible: clicks, taps and keyboard all reach it. */
+.input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 8px 12px;
+  background: #fbefd1;
+  box-shadow:
+    0 -3px 0 0 var(--parchment-deep),
+    0 3px 0 0 var(--parchment-deep),
+    -3px 0 0 0 var(--parchment-deep),
+    3px 0 0 0 var(--parchment-deep);
+  transition: transform 120ms steps(3);
+}
+
+.sprite {
+  height: clamp(88px, 18vh, 132px);
+  width: auto;
+  /* The character stands on a strip of grass. */
+  padding-bottom: 6px;
+  border-bottom: 6px solid var(--leaf);
+}
+
+.name {
+  font-family: var(--font-pixel);
+  font-size: 0.75rem;
+}
+
+.option:hover .card {
+  transform: translateY(-2px);
+}
+
+.input:checked + .card {
+  background: var(--leaf);
+  box-shadow:
+    0 -4px 0 0 var(--ink),
+    0 4px 0 0 var(--ink),
+    -4px 0 0 0 var(--ink),
+    4px 0 0 0 var(--ink);
+  transform: translateY(-6px);
+}
+
+.input:checked + .card .sprite {
+  border-bottom-color: var(--leaf-dark);
+}
+
+.input:focus-visible + .card {
+  outline: 3px solid var(--sky);
+  outline-offset: 7px;
+}
