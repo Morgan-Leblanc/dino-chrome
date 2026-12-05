@@ -1,5 +1,8 @@
 import request from 'supertest';
+import { eq } from 'drizzle-orm';
 import app from '../../server.js';
+import { db } from '../../db/index.js';
+import { scores } from '../../db/schema.js';
 import { registerUser } from '../helpers.js';
 
 const saveScore = (token, score) => request(app)
@@ -32,6 +35,29 @@ describe('Score routes', () => {
 
       expect(response.status).toBe(201);
       expect(response.body.data.userId).toBe(user.id);
+    });
+
+    it('does not insert the same score twice for a game saved twice in a row', async () => {
+      const [first, second] = await Promise.all([saveScore(token, 42), saveScore(token, 42)]);
+      const third = await saveScore(token, 42);
+
+      expect([first.status, second.status].sort()).toEqual([200, 201]);
+      expect(third.status).toBe(200);
+      expect(third.body.data.id).toBe(first.body.data.id);
+      expect(second.body.data.id).toBe(first.body.data.id);
+
+      const rows = await db.select().from(scores).where(eq(scores.userId, user.id));
+      expect(rows).toHaveLength(1);
+    });
+
+    it('still saves a different score, or the same score of another player', async () => {
+      const other = await registerUser({ accountName: 'other' });
+
+      expect((await saveScore(token, 42)).status).toBe(201);
+      expect((await saveScore(token, 43)).status).toBe(201);
+      expect((await saveScore(other.token, 42)).status).toBe(201);
+
+      expect(await db.select().from(scores)).toHaveLength(3);
     });
 
     it.each([[{}], [{ score: 'abc' }], [{ score: -1 }], [{ score: 1.5 }]])(

@@ -10,10 +10,10 @@ export const saveScore = async (req, res, next) => {
   }
 
   try {
-    const savedScore = await ScoreService.createScore({ score, userId: req.user.id });
-    return res.status(201).json({
-      message: 'Score enregistré avec succès',
-      data: savedScore
+    const { record, created } = await ScoreService.createScore({ score, userId: req.user.id });
+    return res.status(created ? 201 : 200).json({
+      message: created ? 'Score enregistré avec succès' : 'Score déjà enregistré',
+      data: record
     });
   } catch (error) {
     return next(error);
