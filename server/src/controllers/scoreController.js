@@ -26,3 +26,9 @@ export const getLeaderboard = async (req, res) => {
   const leaderboard = await ScoreService.getLeaderboard();
   res.status(200).json({ success: true, data: leaderboard });
 };
+
+/** Position and best score of the authenticated player in the global ranking (null without score). */
+export const getMyRank = async (req, res) => {
+  const rank = await ScoreService.getPlayerRank(req.user.id);
+  res.status(200).json({ success: true, data: rank });
+};

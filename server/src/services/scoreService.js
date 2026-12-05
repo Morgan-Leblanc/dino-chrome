@@ -49,17 +49,52 @@ const getTopThreeScores = async (userId) => db
   .orderBy(desc(scores.score), asc(scores.createdAt))
   .limit(TOP_SCORES_SIZE);
 
-const getLeaderboard = async () => db
-  .select({ score: scores.score, createdAt: scores.createdAt, username: user.name })
-  .from(scores)
-  .innerJoin(user, eq(user.id, scores.userId))
-  .orderBy(desc(scores.score), asc(scores.createdAt))
-  .limit(LEADERBOARD_SIZE);
+/**
+ * Best score of every player, ranked. A player's best score is their highest one, dated by its
+ * first occurrence; equal best scores are ranked by that date (oldest first), then by user id
+ * so the order is total and the rank of a player is stable.
+ */
+const rankedBestScores = sql`
+  WITH best AS (
+    SELECT DISTINCT ON (${scores.userId}) ${scores.userId} AS user_id, ${scores.score} AS score, ${scores.createdAt} AS created_at
+    FROM ${scores}
+    ORDER BY ${scores.userId}, ${scores.score} DESC, ${scores.createdAt} ASC
+  )
+  SELECT best.user_id, best.score, best.created_at,
+    (ROW_NUMBER() OVER (ORDER BY best.score DESC, best.created_at ASC, best.user_id ASC))::int AS rank
+  FROM best
+`;
+
+// Raw queries get timestamps as Postgres text: return the same ISO strings as the query builder.
+const isoDate = (column) => sql`to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+const getLeaderboard = async () => {
+  const { rows } = await db.execute(sql`
+    SELECT ranked.rank, ${user.name} AS username, ranked.score, ${isoDate(sql`ranked.created_at`)} AS created_at
+    FROM (${rankedBestScores}) AS ranked
+    INNER JOIN ${user} ON ${user.id} = ranked.user_id
+    WHERE ranked.rank <= ${LEADERBOARD_SIZE}
+    ORDER BY ranked.rank
+  `);
+  return rows.map((row) => ({ rank: row.rank, username: row.username, score: row.score, createdAt: row.created_at }));
+};
+
+/** Position of a player in the global ranking (same order as the leaderboard), null without score. */
+const getPlayerRank = async (userId) => {
+  const { rows } = await db.execute(sql`
+    SELECT ranked.rank, ranked.score, ${isoDate(sql`ranked.created_at`)} AS created_at
+    FROM (${rankedBestScores}) AS ranked
+    WHERE ranked.user_id = ${userId}
+  `);
+  const [row] = rows;
+  return row ? { rank: row.rank, score: row.score, createdAt: row.created_at } : null;
+};
 
 const ScoreService = {
   createScore,
   getTopThreeScores,
-  getLeaderboard
+  getLeaderboard,
+  getPlayerRank
 };
 
 export default ScoreService;

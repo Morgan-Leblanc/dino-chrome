@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getErrorMessage } from '../../lib/api';
-import type { ScoreEntry } from './scoreService';
 
-export type ScoresState =
+export type ScoresState<T> =
   | { status: 'loading' }
-  | { status: 'success'; scores: ScoreEntry[] }
+  | { status: 'success'; data: T }
   | { status: 'error'; message: string };
 
-type Settled = { request: number } & ({ scores: ScoreEntry[] } | { message: string });
+type Settled<T> = { request: number } & ({ data: T } | { message: string });
 
 /**
  * Loads scores each time `enabled` becomes true (or on retry).
  * Answers are tagged with their request number: a late answer never overwrites a newer one.
  */
-export const useScores = (fetcher: () => Promise<ScoreEntry[]>, enabled: boolean, errorMessage: string) => {
+export const useScores = <T>(fetcher: () => Promise<T>, enabled: boolean, errorMessage: string) => {
   const [request, setRequest] = useState(0);
-  const [settled, setSettled] = useState<Settled | null>(null);
+  const [settled, setSettled] = useState<Settled<T> | null>(null);
   const [wasEnabled, setWasEnabled] = useState(enabled);
 
   // Each opening is a new request (state adjusted during render, no effect needed).
@@ -29,8 +28,8 @@ export const useScores = (fetcher: () => Promise<ScoreEntry[]>, enabled: boolean
     let current = true;
 
     fetcher()
-      .then((scores) => {
-        if (current) setSettled({ request, scores });
+      .then((data) => {
+        if (current) setSettled({ request, data });
       })
       .catch((error: unknown) => {
         if (current) setSettled({ request, message: getErrorMessage(error, errorMessage) });
@@ -43,9 +42,9 @@ export const useScores = (fetcher: () => Promise<ScoreEntry[]>, enabled: boolean
 
   const retry = useCallback(() => setRequest((value) => value + 1), []);
 
-  let state: ScoresState = { status: 'loading' };
+  let state: ScoresState<T> = { status: 'loading' };
   if (settled?.request === request) {
-    state = 'scores' in settled ? { status: 'success', scores: settled.scores } : { status: 'error', message: settled.message };
+    state = 'data' in settled ? { status: 'success', data: settled.data } : { status: 'error', message: settled.message };
   }
 
   return { state, retry };

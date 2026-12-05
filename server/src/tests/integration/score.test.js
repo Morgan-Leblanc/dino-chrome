@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import app from '../../server.js';
 import { db } from '../../db/index.js';
 import { scores } from '../../db/schema.js';
-import { registerUser } from '../helpers.js';
+import { registerUser, seedScore } from '../helpers.js';
 
 const saveScore = (token, score) => request(app)
   .post('/api/scores/savescore')
@@ -137,27 +137,101 @@ describe('Score routes', () => {
   });
 
   describe('GET /api/scores/leaderboard', () => {
-    it('returns the 10 best scores with usernames, best first', async () => {
-      const second = await registerUser({ accountName: 'second', username: 'Second' });
+    const at = (minutes) => new Date(Date.UTC(2026, 0, 1, 0, minutes));
 
-      for (let i = 1; i <= 6; i += 1) {
-        await saveScore(token, i * 10);
-        await saveScore(second.token, i * 10 + 5);
-      }
+    it("lists each player's best score once, best first, with its rank", async () => {
+      const second = await registerUser({ accountName: 'second', username: 'Second' });
+      const third = await registerUser({ accountName: 'third', username: 'Third' });
+
+      // Test User has the 6 best games, but must appear only once.
+      for (let i = 1; i <= 6; i += 1) await seedScore(user.id, 1000 + i, at(i));
+      await seedScore(second.user.id, 900, at(10));
+      await seedScore(second.user.id, 950, at(11));
+      await seedScore(third.user.id, 500, at(12));
 
       const response = await request(app).get('/api/scores/leaderboard');
 
       expect(response.status).toBe(200);
-      expect(response.body.data).toHaveLength(10);
-      expect(response.body.data[0]).toMatchObject({ score: 65, username: 'Second' });
-      expect(response.body.data[1]).toMatchObject({ score: 60, username: 'Test User' });
-      const values = response.body.data.map((entry) => entry.score);
-      expect(values).toEqual([...values].sort((a, b) => b - a));
+      expect(response.body.data).toEqual([
+        { rank: 1, username: 'Test User', score: 1006, createdAt: at(6).toISOString() },
+        { rank: 2, username: 'Second', score: 950, createdAt: at(11).toISOString() },
+        { rank: 3, username: 'Third', score: 500, createdAt: at(12).toISOString() }
+      ]);
+    });
+
+    it('keeps the 10 best players only', async () => {
+      for (let i = 1; i <= 12; i += 1) {
+        const player = await registerUser({ accountName: `player${i}`, username: `P${i}` });
+        await seedScore(player.user.id, i * 10);
+        await seedScore(player.user.id, i * 10 - 5);
+      }
+
+      const { body } = await request(app).get('/api/scores/leaderboard');
+
+      expect(body.data).toHaveLength(10);
+      expect(body.data.map((entry) => entry.username)).toEqual(['P12', 'P11', 'P10', 'P9', 'P8', 'P7', 'P6', 'P5', 'P4', 'P3']);
+      expect(body.data.map((entry) => entry.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    });
+
+    it('breaks a tie with the oldest best score, and dates a best score by its first occurrence', async () => {
+      const second = await registerUser({ accountName: 'second', username: 'Second' });
+      await seedScore(user.id, 300, at(5));
+      await seedScore(second.user.id, 300, at(3));
+      // Second reached 300 again later: its best score still dates from minute 3.
+      await seedScore(second.user.id, 300, at(9));
+
+      const { body } = await request(app).get('/api/scores/leaderboard');
+
+      expect(body.data).toEqual([
+        { rank: 1, username: 'Second', score: 300, createdAt: at(3).toISOString() },
+        { rank: 2, username: 'Test User', score: 300, createdAt: at(5).toISOString() }
+      ]);
     });
 
     it('returns an empty list when there are no scores', async () => {
       const response = await request(app).get('/api/scores/leaderboard');
       expect(response.body).toEqual({ success: true, data: [] });
+    });
+  });
+
+  describe('GET /api/scores/me/rank', () => {
+    const getRank = (authToken) => request(app).get('/api/scores/me/rank').set('Authorization', `Bearer ${authToken}`);
+
+    it("returns the player's position and best score, even outside the top 10", async () => {
+      for (let i = 1; i <= 11; i += 1) {
+        const player = await registerUser({ accountName: `player${i}`, username: `P${i}` });
+        await seedScore(player.user.id, 1000 + i);
+      }
+      await seedScore(user.id, 40, new Date(Date.UTC(2026, 0, 2)));
+      await seedScore(user.id, 20);
+
+      const response = await getRank(token);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        success: true,
+        data: { rank: 12, score: 40, createdAt: new Date(Date.UTC(2026, 0, 2)).toISOString() }
+      });
+    });
+
+    it('matches the rank shown in the leaderboard', async () => {
+      const second = await registerUser({ accountName: 'second', username: 'Second' });
+      await seedScore(second.user.id, 500);
+      await seedScore(user.id, 100);
+
+      expect((await getRank(token)).body.data).toMatchObject({ rank: 2, score: 100 });
+      expect((await getRank(second.token)).body.data).toMatchObject({ rank: 1, score: 500 });
+    });
+
+    it('returns null before the first score', async () => {
+      const response = await getRank(token);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ success: true, data: null });
+    });
+
+    it('requires authentication', async () => {
+      const response = await request(app).get('/api/scores/me/rank');
+      expect(response.status).toBe(401);
     });
   });
 });

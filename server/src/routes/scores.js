@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getLeaderboard,
+  getMyRank,
   getMyTopScores,
   getTopThreeScoresLegacy,
   saveScore
@@ -12,6 +13,7 @@ const router = Router();
 
 router.post('/savescore', scoreLimiter, requireAuth, saveScore);
 router.get('/me', requireAuth, getMyTopScores);
+router.get('/me/rank', requireAuth, getMyRank);
 // Before v2 the client sent its user id; it was always ignored in favour of the session.
 router.get('/topscore/:userId', requireAuth, getTopThreeScoresLegacy);
 router.get('/leaderboard', getLeaderboard);

@@ -1,42 +1,48 @@
 import { Button, Loader } from '@mantine/core';
 import type { ScoreEntry } from './scoreService';
 import type { ScoresState } from './useScores';
+import { formatDate, formatNumber } from './format';
 import classes from './ScoreList.module.css';
 
+/** A game, or a player's best score when `username` (and the server rank) are present. */
+export interface ScoreRow extends ScoreEntry {
+  rank?: number;
+  username?: string;
+}
+
 interface ScoreListProps {
-  state: ScoresState;
+  state: ScoresState<ScoreRow[]>;
   onRetry: () => void;
   emptyMessage: string;
   showPlayer?: boolean;
+  /** Rank of the signed-in player's row, highlighted. */
+  highlightRank?: number | undefined;
 }
 
-const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-const numberFormat = new Intl.NumberFormat('fr-FR');
-
-const formatDate = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date);
-};
-
-const Row = ({ entry, rank, showPlayer }: { entry: ScoreEntry; rank: number; showPlayer: boolean }) => (
-  <li className={classes.row} data-rank={rank}>
+const Row = ({ entry, rank, showPlayer, isMe }: { entry: ScoreRow; rank: number; showPlayer: boolean; isMe: boolean }) => (
+  <li className={classes.row} data-rank={rank} data-me={isMe || undefined} aria-current={isMe || undefined}>
     <span className={classes.rank} aria-label={`Rang ${rank}`}>
       {rank}
     </span>
     <span className={classes.who}>
-      {showPlayer && <span className={classes.player}>{entry.username}</span>}
+      {showPlayer && (
+        <span className={classes.player}>
+          {entry.username}
+          {isMe && <span className={classes.meTag}> (toi)</span>}
+        </span>
+      )}
       <time className={classes.date} dateTime={entry.createdAt}>
         {formatDate(entry.createdAt)}
       </time>
     </span>
     <span className={classes.score}>
-      {numberFormat.format(entry.score)}
+      {formatNumber(entry.score)}
       <span className="visually-hidden"> points</span>
     </span>
   </li>
 );
 
-export const ScoreList = ({ state, onRetry, emptyMessage, showPlayer = false }: ScoreListProps) => {
+export const ScoreList = ({ state, onRetry, emptyMessage, showPlayer = false, highlightRank }: ScoreListProps) => {
   if (state.status === 'loading') {
     return (
       <div className={classes.center}>
@@ -56,15 +62,24 @@ export const ScoreList = ({ state, onRetry, emptyMessage, showPlayer = false }: 
     );
   }
 
-  if (state.scores.length === 0) {
+  if (state.data.length === 0) {
     return <p className={classes.message}>{emptyMessage}</p>;
   }
 
   return (
     <ol className={classes.list}>
-      {state.scores.map((entry, index) => (
-        <Row key={`${entry.createdAt}-${index}`} entry={entry} rank={index + 1} showPlayer={showPlayer} />
-      ))}
+      {state.data.map((entry, index) => {
+        const rank = entry.rank ?? index + 1;
+        return (
+          <Row
+            key={`${rank}-${entry.createdAt}`}
+            entry={entry}
+            rank={rank}
+            showPlayer={showPlayer}
+            isMe={highlightRank !== undefined && rank === highlightRank}
+          />
+        );
+      })}
     </ol>
   );
 };

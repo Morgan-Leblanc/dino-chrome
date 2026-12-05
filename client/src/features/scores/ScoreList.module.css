@@ -78,3 +78,23 @@
   text-align: center;
   padding: 16px 0;
 }
+
+.row[data-me] {
+  background: #e6f2c8;
+  box-shadow:
+    inset 0 -3px 0 0 var(--parchment-deep),
+    inset 4px 0 0 0 var(--canopy);
+}
+
+.meTag {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.myRank {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  text-align: center;
+  background: #e6f2c8;
+  box-shadow: inset 4px 0 0 0 var(--canopy);
+}

@@ -1,10 +1,25 @@
 import api from '../../lib/api';
 
+/** One game of the signed-in player ("Mes scores"). */
 export interface ScoreEntry {
   score: number;
   createdAt: string;
-  /** Present in the global leaderboard only. */
-  username?: string;
+}
+
+/** Best score of one player in the global ranking. */
+export interface LeaderboardEntry extends ScoreEntry {
+  rank: number;
+  username: string;
+}
+
+/** Position of the signed-in player in the global ranking. */
+export interface PlayerRank extends ScoreEntry {
+  rank: number;
+}
+
+export interface Leaderboard {
+  entries: LeaderboardEntry[];
+  me: PlayerRank | null;
 }
 
 export const scoreService = {
@@ -17,8 +32,14 @@ export const scoreService = {
     return data.data;
   },
 
-  getLeaderboard: async (): Promise<ScoreEntry[]> => {
-    const { data } = await api.get<{ data: ScoreEntry[] }>('/api/scores/leaderboard');
+  getLeaderboard: async (): Promise<LeaderboardEntry[]> => {
+    const { data } = await api.get<{ data: LeaderboardEntry[] }>('/api/scores/leaderboard');
+    return data.data;
+  },
+
+  /** null when the player has no score yet. */
+  getMyRank: async (): Promise<PlayerRank | null> => {
+    const { data } = await api.get<{ data: PlayerRank | null }>('/api/scores/me/rank');
     return data.data;
   }
 };
