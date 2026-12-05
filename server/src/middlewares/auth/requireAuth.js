@@ -14,8 +14,14 @@ const requireAuth = async (req, res, next) => {
     return sendError(res, 401, 'Session invalide ou expirée');
   }
 
-  req.user = { id: session.user.id };
+  req.user = { id: session.user.id, needsProfile: session.user.profileCompleted === false };
   req.session = session.session;
+  return next();
+};
+
+/** For game routes: a player created by Google/Discord must choose a pseudo first. */
+export const requireProfile = (req, res, next) => {
+  if (req.user?.needsProfile) return sendError(res, 403, 'Choisis ton pseudo avant de jouer');
   return next();
 };
 

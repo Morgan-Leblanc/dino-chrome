@@ -13,8 +13,19 @@ const findById = async (userId) => {
   return found ? sanitizeUser(found) : null;
 };
 
+const setPseudo = async (userId, pseudo) => {
+  const [updated] = await db
+    .update(user)
+    .set({ name: pseudo, profileCompleted: true, updatedAt: new Date() })
+    .where(eq(user.id, userId))
+    .returning();
+
+  return updated ? sanitizeUser(updated) : null;
+};
+
 const UserService = {
-  findById
+  findById,
+  setPseudo
 };
 
 export default UserService;
