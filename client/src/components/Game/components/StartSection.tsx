@@ -36,9 +36,9 @@ export const StartButton = ({ onStart, finalScore }: StartButtonProps) => (
         color="green"
         fullWidth
         onClick={onStart}
+        fz={{ base: '1rem', sm: '1.5rem' }}
         style={{
           backgroundColor: '#4CAF50',
-          fontSize: '1.5rem',
           height: 'auto',
           padding: '20px 30px',
           lineHeight: '1.2',
@@ -61,7 +61,7 @@ export const StartButton = ({ onStart, finalScore }: StartButtonProps) => (
             textAlign: 'center',
           }}
         >
-          <Text size="xl" w={700} mb={20}>
+          <Text fz={{ base: 'md', sm: 'xl' }} w={{ base: '100%', sm: 700 }} mb={20}>
             Score Final: {finalScore}
           </Text>
 
@@ -83,7 +83,7 @@ export const StartButton = ({ onStart, finalScore }: StartButtonProps) => (
             >
               "{getRandomQuote().text}"
             </Text>
-            <Text w={600}>- {getRandomQuote().author}</Text>
+            <Text w={{ base: '100%', sm: 600 }}>- {getRandomQuote().author}</Text>
           </Card>
         </Box>
       )}

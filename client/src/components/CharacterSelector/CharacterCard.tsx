@@ -35,7 +35,7 @@ const CharacterCard = ({ character, isSelected, onSelect }: CharacterCardProps) 
           fit="contain"
         />
       </Card.Section>
-        <Text  ta="center" fw={500} size="lg">
+        <Text ta="center" fw={500} fz={{ base: 'xs', sm: 'lg' }}>
           {character.name}
         </Text>
     </Card>

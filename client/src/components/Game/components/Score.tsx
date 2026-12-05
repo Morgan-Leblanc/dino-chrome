@@ -17,9 +17,9 @@ export const Score = ({ score }: ScoreProps) => (
     }}
   >
     <Text
+      fz={{ base: '14px', sm: '28px' }}
       style={{
         color: 'white',
-        fontSize: '28px',
         fontWeight: 'bold',
         textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
       }}

@@ -28,7 +28,7 @@ const CharacterSelector: React.FC = () => {
 
   return (
     <Box my="xl">
-      <SimpleGrid cols={2} spacing="xl">
+      <SimpleGrid cols={2} spacing={{ base: 'md', sm: 'xl' }}>
         {characters.map((character) => (
           <CharacterCard
             key={character.id}
